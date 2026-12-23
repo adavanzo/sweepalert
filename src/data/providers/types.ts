@@ -1,4 +1,4 @@
-import { CleaningSchedule } from '../../types';
+import { CleaningSchedule, StreetChoice } from '../../types';
 
 /**
  * Thrown by getScheduleForLocation when the provider could not determine the
@@ -44,8 +44,11 @@ export interface StreetCleaningProvider {
    * determined — network down, service/HTTP error, geocoder unavailable — and
    * there is no trustworthy fallback (e.g. a nearby offline snapshot block).
    * The store then keeps the car's cached schedule.
+   *
+   * `choice` is the street/side the user picked by hand; it overrides detection.
+   * Providers that resolve by parcel rather than street name may ignore it.
    */
-  getScheduleForLocation(lat: number, lng: number): Promise<CleaningSchedule | null>;
+  getScheduleForLocation(lat: number, lng: number, choice?: StreetChoice): Promise<CleaningSchedule | null>;
 
   /**
    * Given a schedule and a reference instant, compute the next cleaning
@@ -54,19 +57,4 @@ export interface StreetCleaningProvider {
    * in the off-season with a short horizon).
    */
   getNextCleaning(schedule: CleaningSchedule, from: Date): Date | null;
-
-  /**
-   * Optional: resolve a schedule for an explicitly chosen street name, for a
-   * "wrong street?" correction affordance. Providers without a name index can
-   * omit this.
-   */
-  getScheduleForStreet?(
-    street: string,
-    opts?: {
-      neighborhood?: string;
-      side?: import('../../types').StreetSide;
-      /** Nearby cross streets, to pin the correct block of the chosen street. */
-      crossStreets?: string[];
-    },
-  ): Promise<CleaningSchedule | null>;
 }

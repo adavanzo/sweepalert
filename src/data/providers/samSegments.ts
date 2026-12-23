@@ -43,7 +43,9 @@ async function querySam(lat: number, lng: number): Promise<SamFeature[]> {
     spatialRel: 'esriSpatialRelIntersects',
     outFields: 'ST_NAME,ST_TYPE,L_F_ADD,R_F_ADD,NBHD_L,NBHD_R',
     returnGeometry: 'true',
-    resultRecordCount: '40',
+    // Results are unordered, so a low cap can drop the nearest street: dense
+    // areas (North End) have 150+ segments in this envelope.
+    resultRecordCount: '1000',
   });
   const res = await fetchWithTimeout(`${samUrl()}?${params.toString()}`);
   if (!res.ok) throw new Error(`SAM HTTP ${res.status}`);

@@ -71,12 +71,23 @@ export interface CleaningSchedule {
   city?: string;
 }
 
+/**
+ * The user's correction of the auto-detected street/side for a spot. Saved with
+ * the spot so every later lookup (each launch re-resolves) honors it.
+ */
+export interface StreetChoice {
+  street: string;
+  side?: StreetSide;
+}
+
 export interface ParkingSpot {
   carId: string;
   lat: number;
   lng: number;
   address: string;
   blockId: string;
+  /** Set when the user picked the street or side by hand. */
+  choice?: StreetChoice;
   savedAt: number; // epoch ms
 }
 

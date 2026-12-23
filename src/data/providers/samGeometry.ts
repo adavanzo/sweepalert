@@ -86,8 +86,30 @@ export interface SamAttrs {
   NBHD_R?: string | null;
 }
 export interface SamFeature {
-  attributes: SamAttrs;
+  /** Keys may arrive in either case; see readAttrs. */
+  attributes: SamAttrs | Record<string, unknown>;
   geometry?: { paths?: [number, number][][] };
+}
+
+/**
+ * Read a feature's attributes regardless of key case. The live service has
+ * returned both ST_NAME and st_name style keys (ArcGIS resolves outFields
+ * case-insensitively but answers in the layer's own case), and a mismatch would
+ * silently lose the street name and side.
+ */
+function readAttrs(raw: SamFeature['attributes']): SamAttrs {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw ?? {})) out[k.toUpperCase()] = v;
+  return out as unknown as SamAttrs;
+}
+
+/**
+ * SAM's neighborhood is sometimes just the municipality. "Boston" is no hint at
+ * all, and would substring-match the "South Boston" / "East Boston" districts.
+ */
+function usefulNeighborhood(n?: string | null): string | undefined {
+  const t = n?.trim();
+  return t && t.toLowerCase() !== 'boston' ? titleCase(t) : undefined;
 }
 
 export interface SegmentMatch {
@@ -97,6 +119,8 @@ export interface SegmentMatch {
   distanceM: number;
   /** Distinct nearby street names, nearest first (for the correction picker). */
   candidates: string[];
+  /** For each candidate street, the side of it the point is on. */
+  candidateSides: Record<string, StreetSide>;
 }
 
 /** Compute the best street match from raw SAM features (pure). */
@@ -105,9 +129,11 @@ export function resolveFromFeatures(
   lng: number,
   features: SamFeature[],
 ): SegmentMatch | null {
-  let best: { d: number; f: SamFeature; side: number } | null = null;
-  let bestReal: { d: number; f: SamFeature; side: number } | null = null; // non-alley
-  const ranked: { d: number; name: string }[] = [];
+  type Hit = { d: number; a: SamAttrs; name: string; left: boolean };
+  let best: Hit | null = null;
+  let bestReal: Hit | null = null; // non-alley
+  const ranked: Hit[] = [];
+  const sideOfHit = (h: Hit): StreetSide => parity(h.left ? h.a.L_F_ADD : h.a.R_F_ADD) ?? 'both';
 
   for (const f of features) {
     const paths = f.geometry?.paths ?? [];
@@ -117,12 +143,13 @@ export function resolveFromFeatures(
       if (r.dist < fbest.dist) fbest = r;
     }
     if (fbest.dist === Infinity) continue;
-    const name = buildStreetName(f.attributes.ST_NAME, f.attributes.ST_TYPE);
-    ranked.push({ d: fbest.dist, name });
-    if (!best || fbest.dist < best.d) best = { d: fbest.dist, f, side: fbest.side };
-    if (!isAlley(name) && (!bestReal || fbest.dist < bestReal.d)) {
-      bestReal = { d: fbest.dist, f, side: fbest.side };
-    }
+    const a = readAttrs(f.attributes);
+    const name = buildStreetName(a.ST_NAME, a.ST_TYPE);
+    if (!name) continue; // nameless: useless for the name-keyed dataset
+    const hit: Hit = { d: fbest.dist, a, name, left: fbest.side > 0 };
+    ranked.push(hit);
+    if (!best || hit.d < best.d) best = hit;
+    if (!isAlley(name) && (!bestReal || hit.d < bestReal.d)) bestReal = hit;
   }
   if (!best) return null;
 
@@ -131,13 +158,13 @@ export function resolveFromFeatures(
   // the alley usually has no sweeping schedule and would read as "no schedule".
   if (bestReal && bestReal.d <= best.d + 40) best = bestReal;
 
-  const a = best.f.attributes;
-  const onLeft = best.side > 0;
-  const sideParity = onLeft ? parity(a.L_F_ADD) : parity(a.R_F_ADD);
-  const neighborhood = (onLeft ? a.NBHD_L : a.NBHD_R) ?? a.NBHD_L ?? a.NBHD_R ?? undefined;
+  const a = best.a;
+  const neighborhood =
+    usefulNeighborhood(best.left ? a.NBHD_L : a.NBHD_R) ?? usefulNeighborhood(a.NBHD_L) ?? usefulNeighborhood(a.NBHD_R);
 
   const seen = new Set<string>();
   const candidates: string[] = [];
+  const candidateSides: Record<string, StreetSide> = {};
   // Nearest first, but real streets ahead of service alleys.
   const order = ranked.sort((x, y) => Number(isAlley(x.name)) - Number(isAlley(y.name)) || x.d - y.d);
   for (const r of order) {
@@ -145,14 +172,16 @@ export function resolveFromFeatures(
     if (r.name && !seen.has(keyName)) {
       seen.add(keyName);
       candidates.push(r.name);
+      candidateSides[r.name] = sideOfHit(r);
     }
   }
 
   return {
-    street: buildStreetName(a.ST_NAME, a.ST_TYPE),
-    side: sideParity ?? 'both',
-    neighborhood: neighborhood ? titleCase(neighborhood) : undefined,
+    street: best.name,
+    side: sideOfHit(best),
+    neighborhood,
     distanceM: best.d,
     candidates,
+    candidateSides,
   };
 }

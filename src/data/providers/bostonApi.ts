@@ -41,12 +41,19 @@ function resourceId(): string {
 }
 
 /**
+ * Full-text search ranks "Centre St" no higher than rows that merely cross it,
+ * so long streets need far more than a page: "Dorchester Ave" matches 640 rows
+ * for its 14 own. A low cap dropped the real street entirely.
+ */
+const STREET_ROW_LIMIT = 2000;
+
+/**
  * Fetch schedule rows for a street from the live dataset. Uses CKAN full-text
  * search (`q`) then filters client-side by normalized street name — no SQL, so
  * no injection surface. Throws on network/HTTP error (caller falls back).
  */
 export async function fetchRowsForStreet(street: string): Promise<SweepRow[]> {
-  const url = `${ckanBase()}/datastore_search?resource_id=${resourceId()}&limit=50&q=${encodeURIComponent(street)}`;
+  const url = `${ckanBase()}/datastore_search?resource_id=${resourceId()}&limit=${STREET_ROW_LIMIT}&q=${encodeURIComponent(street)}`;
   const res = await fetchWithTimeout(url);
   if (!res.ok) throw new Error(`CKAN HTTP ${res.status}`);
   const json = (await res.json()) as { success: boolean; result?: { records?: SweepRow[] } };

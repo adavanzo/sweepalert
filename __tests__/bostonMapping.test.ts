@@ -169,3 +169,27 @@ describe('pickRow', () => {
     expect(picked).toBe(backBay);
   });
 });
+
+describe('extended winter season', () => {
+  const nextFrom = (row: SweepRow, iso: string) => {
+    const s = rowToSchedule(row);
+    return DateTime.fromJSDate(getNextCleaning(s, DateTime.fromISO(iso, { zone: s.timezone }).toJSDate())!, {
+      zone: s.timezone,
+    }).toISODate();
+  };
+
+  it.each(['North End', 'South End', 'Beacon Hill'])('%s sweeps Mar 1 – Dec 31', (dist_name) => {
+    const row = { ...backBayEven, dist_name };
+    expect(rowToSchedule(row).seasonLabel).toContain('MAR 1 – DEC 31');
+    expect(nextFrom(row, '2026-12-23T09:00')).toBe('2026-12-28'); // 4th Monday
+    expect(nextFrom(row, '2027-01-01T09:00')).toBe('2027-03-08'); // 2nd Monday
+  });
+
+  it('leaves other districts on Apr 1 – Nov 30', () => {
+    expect(nextFrom(backBayEven, '2026-12-23T09:00')).toBe('2027-04-12');
+  });
+
+  it('keeps year-round rows year-round in those districts', () => {
+    expect(rowToSchedule(beaconHill).seasonLabel).toContain('YEAR-ROUND');
+  });
+});

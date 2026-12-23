@@ -41,7 +41,7 @@ export function AlertsScreen() {
 
     rows.push({
       title: 'Season awareness on',
-      body: 'Boston sweeps roughly April 1 – Nov 30. Off-season sweeps are skipped automatically.',
+      body: 'Boston sweeps roughly April 1 – Nov 30 (March 1 – Dec 31 in the North End, South End and Beacon Hill). Off-season sweeps are skipped automatically.',
       when: 'info',
       color: c.accent,
     });

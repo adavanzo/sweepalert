@@ -162,7 +162,7 @@ export function LookupScreen() {
                     }}
                   >
                     <Mono style={{ fontSize: 10.5, color: yearRound ? c.ok : c.warn }}>
-                      {yearRound ? 'YEAR-ROUND' : 'APR 1 – NOV 30'}
+                      {yearRound ? 'YEAR-ROUND' : s.seasonLabel.split(' · ')[0]}
                     </Mono>
                   </View>
                   <MonoLabel style={{ fontFamily: mono }}>NEXT · {nextLabel(s).toUpperCase()}</MonoLabel>

@@ -1,5 +1,5 @@
 {
-  "_comment": "Offline snapshot of representative Boston street-sweeping blocks. Used by the demo MockProvider and as BostonProvider's fallback when Analyze Boston / ArcGIS is unreachable. Coordinates are approximate block centroids. Rules encode the published sweeping pattern; weekday is 0=Sun..6=Sat. Season is Boston's Apr 1 - Nov 30 window. Refreshed from the SweepAlert design seed data.",
+  "_comment": "Offline snapshot of representative Boston street-sweeping blocks. Used by the demo MockProvider and as BostonProvider's fallback when Analyze Boston / ArcGIS is unreachable. Coordinates are approximate block centroids. Rules encode the published sweeping pattern; weekday is 0=Sun..6=Sat. Season is Boston's Apr 1 - Nov 30 window unless a block sets its own (Beacon Hill: Mar 1 - Dec 31). Refreshed from the SweepAlert design seed data.",
   "timezone": "America/New_York",
   "season": { "startMonth": 4, "startDay": 1, "endMonth": 11, "endDay": 30 },
   "blocks": [
@@ -10,7 +10,8 @@
       "address": "112 Beacon St",
       "blockLabel": "Beacon Hill · even side, Charles → Brimmer",
       "scheduleLabel": "Cleaned every Thursday, 8am–12pm",
-      "seasonLabel": "APR 1 – NOV 30 · TOW ZONE",
+      "season": { "startMonth": 3, "startDay": 1, "endMonth": 12, "endDay": 31 },
+      "seasonLabel": "MAR 1 – DEC 31 · TOW ZONE",
       "side": "even",
       "windowStart": "08:00",
       "windowEnd": "12:00",

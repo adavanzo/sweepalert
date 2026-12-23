@@ -11,6 +11,7 @@ const mockGeocode = jest.fn();
 const mockSegment = jest.fn();
 const mockHood = jest.fn();
 const mockRows = jest.fn();
+const mockPick = jest.fn();
 
 jest.mock('../src/services/location', () => ({
   reverseGeocodeParts: (lat: number, lng: number) => mockGeocode(lat, lng),
@@ -23,7 +24,10 @@ jest.mock('../src/data/providers/bostonNeighborhoods', () => ({
 }));
 jest.mock('../src/data/providers/bostonApi', () => ({
   fetchRowsForStreet: (s: string) => mockRows(s),
-  pickRow: (rows: unknown[]) => rows[0] ?? null,
+  pickRow: (rows: unknown[], opts: unknown) => {
+    mockPick(opts);
+    return rows[0] ?? null;
+  },
   rowToSchedule: () => ({ scheduleLabel: 'row' }),
 }));
 
@@ -90,6 +94,28 @@ describe('BostonProvider', () => {
   it('street resolved but the dataset query failed, no snapshot nearby: throws', async () => {
     mockGeocode.mockResolvedValue({ full: '1 Main St', street: 'Main St', city: 'Boston' });
     await expect(p.getScheduleForLocation(FAR.lat, FAR.lng)).rejects.toBeInstanceOf(LookupFailedError);
+  });
+});
+
+describe('manual street choice', () => {
+  const seg = { street: 'Boylston St', side: 'even', candidates: ['Boylston St', 'Newbury St'], candidateSides: { 'Newbury St': 'odd' } };
+
+  it('overrides the detected street and side, keeping the location hints', async () => {
+    mockGeocode.mockResolvedValue({ full: '1 Boylston St', street: 'Boylston St', city: 'Boston' });
+    mockHood.mockResolvedValue('Back Bay');
+    mockSegment.mockResolvedValue(seg);
+    mockRows.mockResolvedValue([{}]);
+    await getProvider().getScheduleForLocation(FAR.lat, FAR.lng, { street: 'Newbury St', side: 'even' });
+    expect(mockRows).toHaveBeenLastCalledWith('Newbury St');
+    expect(mockPick).toHaveBeenLastCalledWith({ neighborhood: 'Back Bay', side: 'even', crossStreets: seg.candidates });
+  });
+
+  it('still applies when SAM is down', async () => {
+    mockHood.mockResolvedValue('Back Bay');
+    mockRows.mockResolvedValue([{}]);
+    await new BostonProvider().getScheduleForLocation(FAR.lat, FAR.lng, { street: 'Newbury St', side: 'odd' });
+    expect(mockRows).toHaveBeenLastCalledWith('Newbury St');
+    expect(mockPick).toHaveBeenLastCalledWith({ neighborhood: 'Back Bay', side: 'odd' });
   });
 });
 

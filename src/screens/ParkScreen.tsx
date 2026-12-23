@@ -18,12 +18,13 @@ import { log } from '../services/log';
 import * as nfc from '../services/nfc';
 import { useStore } from '../state/store';
 import { useTheme } from '../theme/ThemeContext';
-import { CleaningSchedule, ParkingSpot } from '../types';
+import { CleaningSchedule, ParkingSpot, StreetChoice, StreetSide } from '../types';
 import { CaptureControls, CaptureMode } from './park/CaptureControls';
 import { CarAssignPicker } from './park/CarAssignPicker';
 import { DetectedBlockCard } from './park/DetectedBlockCard';
 import { BOSTON, ParkMap } from './park/ParkMap';
 import { SaveSpotAction } from './park/SaveSpotAction';
+import { SidePicker } from './park/SidePicker';
 import { StreetPicker } from './park/StreetPicker';
 
 type Props = BottomTabScreenProps<RootTabParamList, 'Park'>;
@@ -50,7 +51,11 @@ export function ParkScreen({ route, navigation }: Props) {
   const [located, setLocated] = useState(false);
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
   const [streetCandidates, setStreetCandidates] = useState<string[]>([]);
-  const [samNeighborhood, setSamNeighborhood] = useState<string | undefined>(undefined);
+  const [candidateSides, setCandidateSides] = useState<Record<string, StreetSide>>({});
+  const [detectedStreet, setDetectedStreet] = useState<string | undefined>(undefined);
+  const [inBoston, setInBoston] = useState(false);
+  // The user's manual street/side pick for the current pin; cleared when it moves.
+  const [choice, setChoice] = useState<StreetChoice | undefined>(undefined);
   const didAutoLocate = useRef(false);
   const lastAutoNonce = useRef<number | undefined>(undefined);
   const mapRef = useRef<MapView>(null);
@@ -80,7 +85,7 @@ export function ParkScreen({ route, navigation }: Props) {
         // service error. For this preview that reads as "no data" rather than
         // leaving the card stuck on "Locating…".
         getProvider()
-          .getScheduleForLocation(lat, lng)
+          .getScheduleForLocation(lat, lng, choice)
           .catch((err) => {
             log.warn('[ParkScreen] schedule lookup failed:', err);
             return null;
@@ -95,34 +100,29 @@ export function ParkScreen({ route, navigation }: Props) {
       // Unsupported = not in a covered city (Boston / Cambridge).
       setUnsupported(!isBoston && !isCambridge);
       setStreetCandidates(seg?.candidates ?? []);
-      setSamNeighborhood(seg?.neighborhood);
+      setCandidateSides(seg?.candidateSides ?? {});
+      setDetectedStreet(seg?.street);
+      setInBoston(isBoston);
       setGeocoding(false);
     })();
     return () => {
       alive = false;
     };
-  }, [coord.latitude, coord.longitude]);
+  }, [coord.latitude, coord.longitude, choice]);
 
-  // Re-resolve for a street the user explicitly picks. Pass the nearby cross
-  // streets + neighborhood so it lands on the correct block of that street.
-  const chooseStreet = async (street: string) => {
-    setBusy(true);
-    try {
-      const prov = getProvider();
-      const s = prov.getScheduleForStreet
-        ? await prov.getScheduleForStreet(street, {
-            neighborhood: samNeighborhood,
-            crossStreets: streetCandidates,
-          })
-        : null;
-      setSchedule(s);
-      setSaved(false);
-    } catch (err) {
-      // Lookup failed (offline / service error): keep the current schedule.
-      log.warn('[ParkScreen] street lookup failed:', err);
-    } finally {
-      setBusy(false);
-    }
+  const currentStreet = choice?.street ?? detectedStreet ?? schedule?.address;
+  const currentSide = choice?.side ?? (currentStreet ? candidateSides[currentStreet] : undefined) ?? schedule?.side;
+
+  // Correct the detected street / side. Setting the choice re-runs the lookup
+  // above, and onSave stores it with the spot, so what you see is what is kept.
+  const chooseStreet = (street: string) => {
+    setChoice({ street, side: candidateSides[street] });
+    setSaved(false);
+  };
+  const chooseSide = (side: StreetSide) => {
+    if (!currentStreet) return;
+    setChoice({ street: currentStreet, side });
+    setSaved(false);
   };
 
   const locateWithGps = async ({ silent = false }: { silent?: boolean } = {}) => {
@@ -139,6 +139,7 @@ export function ParkScreen({ route, navigation }: Props) {
           setLocated(true);
           setAccuracyM(c.accuracy ?? null);
           setCoord(next);
+          setChoice(undefined);
           setSaved(false);
           mapRef.current?.animateToRegion({ ...next, latitudeDelta: 0.006, longitudeDelta: 0.006 }, 350);
         },
@@ -184,6 +185,7 @@ export function ParkScreen({ route, navigation }: Props) {
     if (preParked) {
       setCoord({ latitude: preParked.lat, longitude: preParked.lng });
       setAddress(preParked.address);
+      setChoice(preParked.choice);
       setLocated(true);
       mapRef.current?.animateToRegion(
         { latitude: preParked.lat, longitude: preParked.lng, latitudeDelta: 0.01, longitudeDelta: 0.01 },
@@ -237,6 +239,7 @@ export function ParkScreen({ route, navigation }: Props) {
       lng: coord.longitude,
       address: address || coordStr,
       blockId: schedule?.blockId ?? 'out-of-area',
+      choice,
       savedAt: Date.now(),
     };
     await parkCar(assignId, spot);
@@ -256,16 +259,17 @@ export function ParkScreen({ route, navigation }: Props) {
   );
 
   // Nearby real streets (alleys excluded) for the "which street?" selector,
-  // always including whatever's currently resolved so it shows as selected.
+  // always including the current street so it shows as selected.
   const realStreetCandidates = useMemo(() => {
     const reals = streetCandidates.filter((s) => !isAlley(s));
-    if (schedule?.address && !reals.includes(schedule.address)) reals.unshift(schedule.address);
-    return reals.slice(0, 4);
-  }, [streetCandidates, schedule?.address]);
+    if (currentStreet && !reals.slice(0, 4).includes(currentStreet)) reals.unshift(currentStreet);
+    return [...new Set(reals)].slice(0, 4);
+  }, [streetCandidates, currentStreet]);
 
   // Hand-placed pin (map tap or drag): re-geocode, and GPS accuracy no longer applies.
   const placePin = (next: LatLng) => {
     setCoord(next);
+    setChoice(undefined);
     setAddress('');
     setAccuracyM(null);
     setSaved(false);
@@ -304,8 +308,11 @@ export function ParkScreen({ route, navigation }: Props) {
       {/* Street selector — real streets only, nearest first; only worth
           showing when there's an actual choice to make. */}
       {!unsupported && realStreetCandidates.length > 1 && (
-        <StreetPicker streets={realStreetCandidates} selected={schedule?.address} onChoose={chooseStreet} />
+        <StreetPicker streets={realStreetCandidates} selected={currentStreet} onChoose={chooseStreet} />
       )}
+      {/* GPS can't reliably tell the two curbs apart, and the sides are swept on
+          different days, so the side is always correctable. */}
+      {!unsupported && inBoston && !!currentStreet && <SidePicker selected={currentSide} onChoose={chooseSide} />}
 
       <SaveSpotAction unsupported={unsupported} saved={saved} activeReminders={activeReminders} onSave={onSave} />
     </Screen>

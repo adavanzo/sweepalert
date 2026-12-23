@@ -5,13 +5,12 @@
  * to a city and delegates to that city's provider (Boston = open data; Cambridge
  * = ReCollect). Adding a city = implement StreetCleaningProvider and add a route.
  */
-import { CleaningSchedule } from '../../types';
+import { CleaningSchedule, StreetChoice } from '../../types';
 import { getNextCleaning } from '../../services/scheduling';
 import { reverseGeocodeParts } from '../../services/location';
 import { BostonProvider } from './BostonProvider';
 import { MockProvider } from './MockProvider';
 import { ReCollectProvider, RECOLLECT_CITIES } from './recollect';
-import { PickOptions } from './bostonMapping';
 import { LookupFailedError, StreetCleaningProvider } from './types';
 
 export * from './types';
@@ -28,13 +27,14 @@ class GreaterBostonProvider implements StreetCleaningProvider {
   private boston = new BostonProvider();
   private cambridge = new ReCollectProvider(RECOLLECT_CITIES.cambridge);
 
-  async getScheduleForLocation(lat: number, lng: number): Promise<CleaningSchedule | null> {
+  async getScheduleForLocation(lat: number, lng: number, choice?: StreetChoice): Promise<CleaningSchedule | null> {
     const parts = await reverseGeocodeParts(lat, lng);
     const city = parts.city?.toLowerCase() ?? '';
+    // The street choice is a Boston feature (SAM-driven); ReCollect is parcel-based.
     if (city.includes('cambridge')) return this.cambridge.getScheduleForLocation(lat, lng);
     // Boston (and anything else) -> Boston, which returns null when out of its
     // boundary, so we never fabricate a schedule for an unsupported area.
-    const { schedule, inBoston } = await this.boston.lookup(lat, lng);
+    const { schedule, inBoston } = await this.boston.lookup(lat, lng, choice);
     // reverseGeocodeParts swallows failures (no city, no street). Routing still
     // goes to Boston so its own SAM lookup / offline snapshot can answer, but
     // Boston's "not mine" null is only authoritative when we know the city: with
@@ -49,11 +49,6 @@ class GreaterBostonProvider implements StreetCleaningProvider {
 
   getNextCleaning(schedule: CleaningSchedule, from: Date): Date | null {
     return getNextCleaning(schedule, from);
-  }
-
-  // Street-name override is a Boston feature (SAM-driven); ReCollect is parcel-based.
-  getScheduleForStreet(street: string, opts?: PickOptions): Promise<CleaningSchedule | null> {
-    return this.boston.getScheduleForStreet(street, opts);
   }
 }
 

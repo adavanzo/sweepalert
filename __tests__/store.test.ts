@@ -5,7 +5,7 @@
  * provider whose lookups each test controls). The store module is re-required
  * per "launch" via jest.isolateModules so hydration runs from scratch.
  */
-import { CleaningSchedule, Car } from '../src/types';
+import { CleaningSchedule, Car, StreetChoice } from '../src/types';
 import { SNAPSHOT_BLOCKS, toSchedule } from '../src/data/snapshot';
 import { getNextCleaning, MAX_CARS, perCarCap } from '../src/services/scheduling';
 
@@ -39,7 +39,7 @@ jest.mock('../src/services/notifications', () => ({
   cancelCarNotifications: jest.fn(async () => undefined),
 }));
 
-const mockLookup = jest.fn<Promise<CleaningSchedule | null>, [number, number]>();
+const mockLookup = jest.fn<Promise<CleaningSchedule | null>, [number, number, StreetChoice?]>();
 
 jest.mock('../src/data/providers', () => {
   const { getNextCleaning: next } = jest.requireActual('../src/services/scheduling');
@@ -47,7 +47,7 @@ jest.mock('../src/data/providers', () => {
     getProvider: () => ({
       id: 'fake',
       name: 'Fake',
-      getScheduleForLocation: (lat: number, lng: number) => mockLookup(lat, lng),
+      getScheduleForLocation: (lat: number, lng: number, choice?: StreetChoice) => mockLookup(lat, lng, choice),
       getNextCleaning: next,
     }),
   };
@@ -427,5 +427,24 @@ describe('reminder editing', () => {
     // Saving a reminder with its own unchanged timing is fine.
     await expect(s.updateReminder('a', 'r2', { label: '1 hour before', offsetMinutes: 60, channel: 'alarm' })).resolves.toBe(true);
     expect(m.useStore.getState().cars[0].reminders.map((r) => r.label)).toEqual(['Night before at 8pm', '1 hour before', '1 day before']);
+  });
+});
+
+describe('manual street choice', () => {
+  it('is used when parking and again after a relaunch', async () => {
+    savePersisted({ cars: [car('a')] });
+    mockLookup.mockResolvedValue(sched('Auto St'));
+    const m = await launchReady();
+    const choice: StreetChoice = { street: 'Newbury St', side: 'odd' };
+    mockLookup.mockImplementation(async (_lat, _lng, ch) => sched(ch?.street ?? 'Auto St'));
+    await m.useStore.getState().parkCar('a', {
+      carId: 'a', lat: 42.35, lng: -71.07, address: '1 X St', blockId: 'b', choice, savedAt: 1,
+    });
+    expect(m.useStore.getState().cars[0].schedule?.address).toBe('Newbury St');
+
+    mockLookup.mockClear();
+    const again = await launchReady();
+    expect(mockLookup).toHaveBeenCalledWith(42.35, -71.07, choice);
+    expect(again.useStore.getState().cars[0].schedule?.address).toBe('Newbury St');
   });
 });

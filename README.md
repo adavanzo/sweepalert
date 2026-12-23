@@ -144,7 +144,8 @@ planCarNotifications(car, now): PlannedNotification[]  // what to schedule
 
 - **Recurrence** — a `CleaningRule` is `{ weekday, weeksOfMonth }`. Empty
   `weeksOfMonth` = "every Thursday"; `[1, 3]` = "1st & 3rd Monday".
-- **Season** — inclusive on/off window; Boston is Apr 1 – Nov 30. Off-season
+- **Season** — inclusive on/off window; Boston is Apr 1 – Nov 30
+  (Mar 1 – Dec 31 in the North End, South End and Beacon Hill). Off-season
   days are skipped and the engine rolls forward to next April.
 - **DST** — a sweep at "08:00 local" stays 08:00 across the spring-forward and
   fall-back boundaries; "night before at 8pm" reminders likewise (see tests).
@@ -175,7 +176,7 @@ Every city implements one interface (`src/data/providers/types.ts`):
 
 ```ts
 interface StreetCleaningProvider {
-  getScheduleForLocation(lat: number, lng: number): Promise<CleaningSchedule | null>;
+  getScheduleForLocation(lat: number, lng: number, choice?: StreetChoice): Promise<CleaningSchedule | null>;
   getNextCleaning(schedule: CleaningSchedule, from: Date): Date | null;
 }
 ```
@@ -248,10 +249,10 @@ the wrong block/side. So resolution is **geometry-first**
    `samGeometry.ts` / `__tests__/samSegments.test.ts`; the scoring in
    `__tests__/bostonMapping.test.ts`.
 
-If SAM ever names the wrong street (dense corners), the Park screen surfaces a
-**"Wrong street?"** control listing nearby streets, and
-`BostonProvider.getScheduleForStreet()` re-resolves the schedule for the one you
-pick.
+If detection picks the wrong street or curb, the Park screen's **street and side
+pickers** correct it. The pick is saved on the spot (`ParkingSpot.choice`) and
+passed to every later `getScheduleForLocation`, so a relaunch can't undo it.
+Moving the pin clears it.
 
 > **Block precision.** SAM fixes the street + side reliably. Pinning the exact
 > *block* within a street is still best-effort (the sweeping dataset has no
@@ -261,7 +262,8 @@ pick.
 The raw row → `CleaningSchedule` translation is pure and unit-tested in
 `src/data/providers/bostonMapping.ts` (see `__tests__/bostonMapping.test.ts`):
 `week_2 & week_4` → `weeksOfMonth: [2,4]`, all-weeks → "every", `Even/Odd` →
-`side`, `year_round` flips the season between year-round and Apr 1 – Nov 30.
+`side`, and `seasonOf` picks the season: `year_round`, else Mar 1 – Dec 31 for the
+North End / South End / Beacon Hill, else Apr 1 – Nov 30.
 
 **It already points at the real endpoint** (`app.json` → `expo.extra`):
 
@@ -345,7 +347,7 @@ Apple-approved entitlement — and it can't bypass silent mode.
 
 ```ts
 Car            { id, name, color, plate, location?, schedule?, nextCleaning?, reminders, createdAt }
-ParkingSpot    { carId, lat, lng, address, blockId, savedAt }
+ParkingSpot    { carId, lat, lng, address, blockId, choice?, savedAt }
 CleaningSchedule { blockId, rules, windowStart, windowEnd, side, season, timezone, …labels }
 Reminder       { id, carId, label, offsetMinutes, timeOfDayOverride?, channel, enabled, notificationId? }
 ```

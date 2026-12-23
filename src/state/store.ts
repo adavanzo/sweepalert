@@ -136,7 +136,8 @@ async function resolveSchedule(car: Car, force = false): Promise<Car> {
   let schedule = car.schedule;
   if (force || !car.schedule) {
     try {
-      schedule = (await provider.getScheduleForLocation(car.location.lat, car.location.lng)) ?? undefined;
+      const { lat, lng, choice } = car.location;
+      schedule = (await provider.getScheduleForLocation(lat, lng, choice)) ?? undefined;
     } catch (err) {
       log.warn('[sweepalert] schedule lookup failed, keeping cached schedule:', err);
     }

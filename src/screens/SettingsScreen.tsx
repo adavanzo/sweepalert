@@ -107,7 +107,7 @@ export function SettingsScreen() {
           <Toggle on={isDark} onPress={toggleTheme} testID="settings-dark-mode" accessibilityLabel="Dark mode" />
         </Row>
         <View style={{ height: 1, backgroundColor: c.line }} />
-        <Row title="Season awareness" sub="Boston sweeps April 1 – Nov 30">
+        <Row title="Season awareness" sub="Boston sweeps April 1 – Nov 30, longer in some areas">
           <Mono style={{ fontSize: 12, color: c.ok }}>ON</Mono>
         </Row>
         <View style={{ height: 1, backgroundColor: c.line }} />

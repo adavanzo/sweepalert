@@ -13,6 +13,8 @@ interface RawBlock {
   blockLabel: string;
   scheduleLabel: string;
   seasonLabel: string;
+  /** Overrides the snapshot-wide season for this block. */
+  season?: Season;
   side: string;
   windowStart: string;
   windowEnd: string;
@@ -88,7 +90,7 @@ export function toSchedule(block: RawBlock): CleaningSchedule {
     windowStart: block.windowStart,
     windowEnd: block.windowEnd,
     side: block.side as StreetSide,
-    season: SNAPSHOT.season,
+    season: block.season ?? SNAPSHOT.season,
     timezone: SNAPSHOT.timezone,
     address: block.address,
     blockLabel: block.blockLabel,

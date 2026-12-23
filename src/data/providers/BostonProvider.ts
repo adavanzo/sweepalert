@@ -1,4 +1,4 @@
-import { CleaningSchedule } from '../../types';
+import { CleaningSchedule, StreetChoice } from '../../types';
 import { getNextCleaning } from '../../services/scheduling';
 import { reverseGeocodeParts } from '../../services/location';
 import { log } from '../../services/log';
@@ -41,12 +41,12 @@ export class BostonProvider implements StreetCleaningProvider {
   readonly id = 'boston';
   readonly name = 'Boston (SAM geometry + Analyze Boston open data)';
 
-  async getScheduleForLocation(lat: number, lng: number): Promise<CleaningSchedule | null> {
-    return (await this.lookup(lat, lng)).schedule;
+  async getScheduleForLocation(lat: number, lng: number, choice?: StreetChoice): Promise<CleaningSchedule | null> {
+    return (await this.lookup(lat, lng, choice)).schedule;
   }
 
   /** getScheduleForLocation plus whether the point is confirmed inside Boston. */
-  async lookup(lat: number, lng: number): Promise<BostonLookup> {
+  async lookup(lat: number, lng: number, choice?: StreetChoice): Promise<BostonLookup> {
     // Out of coverage: no Boston data applies.
     if (!isWithinBoston(lat, lng)) return { schedule: null, inBoston: false };
 
@@ -55,9 +55,9 @@ export class BostonProvider implements StreetCleaningProvider {
 
     let street: string | undefined;
     let opts: PickOptions = {};
-    // True when `street` came from SAM geometry (trustworthy), false when it
-    // came from the reverse-geocode fallback.
-    let streetFromSam = false;
+    // True when `street` came from SAM geometry or the user (trustworthy), false
+    // when it came from the reverse-geocode fallback.
+    let streetTrusted = false;
     let inBoston = false;
 
     // 1) Geometry-first: nearest real road segment via SAM (accurate street+side),
@@ -82,12 +82,23 @@ export class BostonProvider implements StreetCleaningProvider {
       inBoston = !!hoodRes.name;
       if (seg) {
         street = seg.street;
-        streetFromSam = true;
+        streetTrusted = true;
         opts = {
           // Prefer the precise BPDA neighborhood over SAM's coarse municipality.
           neighborhood: hoodRes.name ?? seg.neighborhood,
           side: seg.side,
           crossStreets: seg.candidates, // nearby streets pin the exact block
+        };
+      }
+      // The user's own pick beats detection. The hood / cross streets above still
+      // describe the point, so they pin the right block of the chosen street.
+      if (choice) {
+        street = choice.street;
+        streetTrusted = true;
+        opts = {
+          ...opts,
+          neighborhood: opts.neighborhood ?? hoodRes.name ?? undefined,
+          side: choice.side ?? seg?.candidateSides[choice.street],
         };
       }
     } catch (err) {
@@ -120,10 +131,10 @@ export class BostonProvider implements StreetCleaningProvider {
             `${row?.from ?? '-'}->${row?.to ?? '-'} => ${row ? rowToSchedule(row).scheduleLabel : 'none'}`,
         );
         if (row) return { schedule: rowToSchedule(row), inBoston };
-        // No row for a SAM-resolved street: authoritative "no schedule here".
+        // No row for a SAM-resolved or user-picked street: authoritative "no schedule here".
         // For a geocoder-guessed street it may just be the wrong name: snapshot,
         // else unknown (keeps the car's cached schedule).
-        if (streetFromSam) return { schedule: null, inBoston };
+        if (streetTrusted) return { schedule: null, inBoston };
         return { schedule: this.fallback(lat, lng), inBoston };
       } catch (err) {
         // Network error querying the dataset -> offline snapshot, else unknown.
@@ -135,15 +146,6 @@ export class BostonProvider implements StreetCleaningProvider {
     // Couldn't resolve a street at all (SAM + geocode both failed, likely fully
     // offline) -> snapshot, else unknown.
     return { schedule: this.fallback(lat, lng), inBoston };
-  }
-
-  /**
-   * Resolve a schedule for an explicitly chosen street name — used by the "wrong
-   * street?" correction UI so the user can override the auto-detected street.
-   */
-  async getScheduleForStreet(street: string, opts: PickOptions = {}): Promise<CleaningSchedule | null> {
-    const row = pickRow(await fetchRowsForStreet(street), opts);
-    return row ? rowToSchedule(row) : null;
   }
 
   getNextCleaning(schedule: CleaningSchedule, from: Date): Date | null {

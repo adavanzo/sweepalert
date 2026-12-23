@@ -7,6 +7,13 @@ import { CleaningRule, CleaningSchedule, Season, StreetSide } from '../../types'
 
 const TZ = 'America/New_York';
 const SEASON_SEASONAL: Season = { startMonth: 4, startDay: 1, endMonth: 11, endDay: 30 };
+/**
+ * These districts keep daytime sweeping into winter: Mar 1 – Dec 31. The dataset
+ * has no column for it (rows just say year_round = false).
+ * https://www.boston.gov/departments/public-works/street-sweeping-city
+ */
+const SEASON_EXTENDED: Season = { startMonth: 3, startDay: 1, endMonth: 12, endDay: 31 };
+const EXTENDED_DISTRICTS = ['north end', 'south end', 'beacon hill'];
 const SEASON_YEAR_ROUND: Season = { startMonth: 1, startDay: 1, endMonth: 12, endDay: 31 };
 
 /** Raw CKAN row shape (only the fields we consume). */
@@ -104,6 +111,15 @@ function describe(rules: CleaningRule[], row: SweepRow): string {
   return `Cleaned ${weekPart}${days.join(' & ')}, ${window}`;
 }
 
+/** The row's sweeping season and its display label. */
+export function seasonOf(row: SweepRow): { season: Season; label: string } {
+  if (truthy(row.year_round)) return { season: SEASON_YEAR_ROUND, label: 'YEAR-ROUND SWEEPING' };
+  const district = (row.dist_name || '').toLowerCase();
+  return EXTENDED_DISTRICTS.some((d) => district.startsWith(d))
+    ? { season: SEASON_EXTENDED, label: 'MAR 1 – DEC 31 · SEASONAL' }
+    : { season: SEASON_SEASONAL, label: 'APR 1 – NOV 30 · SEASONAL' };
+}
+
 /** Convert a live CKAN row into our CleaningSchedule. */
 export function rowToSchedule(row: SweepRow): CleaningSchedule {
   const weeks = weeksOf(row);
@@ -115,6 +131,7 @@ export function rowToSchedule(row: SweepRow): CleaningSchedule {
   if (rules.length === 0) rules.push({ weekday: 4, weeksOfMonth: [] });
 
   const sideLabel = row.side ? `${sideOf(row)} side` : 'both sides';
+  const { season, label: seasonLabel } = seasonOf(row);
   const segment = [row.from, row.to].filter(Boolean).join(' → ');
 
   return {
@@ -123,12 +140,12 @@ export function rowToSchedule(row: SweepRow): CleaningSchedule {
     windowStart: row.start_time,
     windowEnd: row.end_time,
     side: sideOf(row),
-    season: truthy(row.year_round) ? SEASON_YEAR_ROUND : SEASON_SEASONAL,
+    season,
     timezone: TZ,
     address: row.st_name,
     blockLabel: [row.dist_name, [sideLabel, segment].filter(Boolean).join(', ')].filter(Boolean).join(' · '),
     scheduleLabel: describe(rules, row),
-    seasonLabel: truthy(row.year_round) ? 'YEAR-ROUND SWEEPING' : 'APR 1 – NOV 30 · SEASONAL',
+    seasonLabel,
   };
 }
 
