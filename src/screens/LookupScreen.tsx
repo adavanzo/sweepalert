@@ -2,11 +2,13 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, TextInput, View } from 'react-native';
 import { DateTime } from 'luxon';
 
-import { Card, Mono, MonoLabel, Pill, T } from '../components/primitives';
+import { Card, Num, Pill, T, Title } from '../components/primitives';
 import { Screen } from '../components/Screen';
 import { searchSchedules } from '../data/providers/bostonApi';
+import { seasonText } from '../services/format';
 import { getNextCleaning } from '../services/scheduling';
 import { useTheme } from '../theme/ThemeContext';
+import { FONT } from '../theme/tokens';
 import { CleaningSchedule } from '../types';
 
 interface StreetGroup {
@@ -32,12 +34,13 @@ function groupByStreet(list: CleaningSchedule[]): StreetGroup[] {
 
 function nextLabel(s: CleaningSchedule): string {
   const next = getNextCleaning(s, new Date());
-  if (!next) return 'Off-season — no upcoming sweep';
-  return DateTime.fromJSDate(next, { zone: s.timezone }).toFormat("ccc, LLL d 'at' h:mma");
+  if (!next) return 'Off-season, no upcoming sweep';
+  const when = DateTime.fromJSDate(next, { zone: s.timezone }).toFormat("ccc, LLL d 'at' h:mma");
+  return `Next sweep ${when.replace(/AM|PM/, (m) => m.toLowerCase())}`;
 }
 
 export function LookupScreen() {
-  const { c, mono } = useTheme();
+  const { c } = useTheme();
   const [term, setTerm] = useState('');
   const [results, setResults] = useState<CleaningSchedule[]>([]);
   const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
@@ -68,12 +71,7 @@ export function LookupScreen() {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <T style={{ fontSize: 26, fontWeight: '800', letterSpacing: -0.7 }}>Street lookup</T>
-        <T style={{ fontSize: 13, color: c.dim }}>
-          Search any Boston street to see its cleaning schedule — both sides.
-        </T>
-      </View>
+      <Title sub="Search any Boston street to see its cleaning schedule for both sides.">Street lookup</Title>
 
       <View style={{ position: 'relative' }}>
         <TextInput
@@ -88,9 +86,12 @@ export function LookupScreen() {
             backgroundColor: c.card,
             borderColor: c.line,
             borderWidth: 1,
-            borderRadius: 16,
+            borderRadius: 26,
+            minHeight: 52,
             paddingVertical: 14,
-            paddingHorizontal: 16,
+            paddingLeft: 18,
+            paddingRight: 44,
+            fontFamily: FONT.regular,
             fontSize: 16,
             color: c.ink,
           }}
@@ -98,15 +99,15 @@ export function LookupScreen() {
         {status === 'loading' && (
           <ActivityIndicator
             color={c.accent}
-            style={{ position: 'absolute', right: 16, top: 15 }}
+            style={{ position: 'absolute', right: 16, top: 16 }}
           />
         )}
       </View>
 
       {status === 'idle' && (
         <Card style={{ alignItems: 'center', gap: 8, paddingVertical: 34 }}>
-          <Mono style={{ fontSize: 12, color: c.dim }}>1,523 streets · 3,758 blocks</Mono>
-          <T style={{ fontSize: 14, color: c.dim, textAlign: 'center' }}>
+          <Num style={{ fontSize: 17, fontWeight: '600' }}>1,523 streets · 3,758 blocks</Num>
+          <T style={{ fontSize: 15, color: c.dim, textAlign: 'center' }}>
             Type a street name to look up its street-sweeping days and times.
           </T>
         </Card>
@@ -114,23 +115,23 @@ export function LookupScreen() {
 
       {status === 'done' && groups.length === 0 && (
         <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 30 }}>
-          <T style={{ fontSize: 15, fontWeight: '700' }}>No match for “{term.trim()}”</T>
-          <T style={{ fontSize: 13, color: c.dim, textAlign: 'center' }}>
+          <T style={{ fontSize: 17, fontWeight: '600' }}>No match for “{term.trim()}”</T>
+          <T style={{ fontSize: 14, color: c.dim, textAlign: 'center' }}>
             Try a shorter or differently spelled street name. Private ways and alleys aren’t swept.
           </T>
         </Card>
       )}
 
       {groups.length > 0 && (
-        <Mono style={{ fontSize: 12, color: c.dim }}>
+        <Num style={{ fontSize: 14, color: c.dim }}>
           {results.length} block{results.length === 1 ? '' : 's'} · {groups.length} street
           {groups.length === 1 ? '' : 's'}
-        </Mono>
+        </Num>
       )}
 
       {groups.map((g) => (
         <Card key={g.street} style={{ gap: 14 }}>
-          <T style={{ fontSize: 18, fontWeight: '800', letterSpacing: -0.3 }}>{g.street}</T>
+          <T style={{ fontSize: 17, fontWeight: '600' }}>{g.street}</T>
           {g.segments.map((s, i) => {
             const yearRound = s.seasonLabel.toUpperCase().includes('YEAR-ROUND');
             return (
@@ -147,25 +148,14 @@ export function LookupScreen() {
                   <Pill color={sideColor(s.side, c)} tint={sideTint(s.side, c)}>
                     {sideLabel(s.side)}
                   </Pill>
-                  <Mono style={{ fontSize: 11.5, color: c.dim, flexShrink: 1 }}>
-                    {segmentLabel(s)}
-                  </Mono>
+                  <T style={{ fontSize: 13.5, color: c.dim, flexShrink: 1 }}>{segmentLabel(s)}</T>
                 </View>
-                <T style={{ fontSize: 14.5, fontWeight: '700' }}>{s.scheduleLabel}</T>
+                <T style={{ fontSize: 15, fontWeight: '600' }}>{s.scheduleLabel}</T>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <View
-                    style={{
-                      paddingVertical: 3,
-                      paddingHorizontal: 9,
-                      borderRadius: 999,
-                      backgroundColor: yearRound ? c.okT : c.warnT,
-                    }}
-                  >
-                    <Mono style={{ fontSize: 10.5, color: yearRound ? c.ok : c.warn }}>
-                      {yearRound ? 'YEAR-ROUND' : s.seasonLabel.split(' · ')[0]}
-                    </Mono>
-                  </View>
-                  <MonoLabel style={{ fontFamily: mono }}>NEXT · {nextLabel(s).toUpperCase()}</MonoLabel>
+                  <Pill color={yearRound ? c.ok : c.warn} tint={yearRound ? c.okT : c.warnT}>
+                    {yearRound ? 'Year-round' : seasonText(s.seasonLabel.split(' · ')[0])}
+                  </Pill>
+                  <Num style={{ fontSize: 13.5, color: c.dim, flexShrink: 1 }}>{nextLabel(s)}</Num>
                 </View>
               </View>
             );
@@ -179,17 +169,17 @@ export function LookupScreen() {
 // ---- side presentation -----------------------------------------------------
 
 function sideLabel(side: string): string {
-  if (side === 'even') return 'EVEN';
-  if (side === 'odd') return 'ODD';
-  return 'BOTH';
+  if (side === 'even') return 'Even side';
+  if (side === 'odd') return 'Odd side';
+  return 'Both sides';
 }
 function sideColor(side: string, c: ReturnType<typeof useTheme>['c']): string {
-  if (side === 'even') return c.accent;
+  if (side === 'even') return c.ok;
   if (side === 'odd') return c.warn;
   return c.dim;
 }
 function sideTint(side: string, c: ReturnType<typeof useTheme>['c']): string {
-  if (side === 'even') return c.accentT;
+  if (side === 'even') return c.okT;
   if (side === 'odd') return c.warnT;
   return c.card2;
 }

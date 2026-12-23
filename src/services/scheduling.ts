@@ -41,6 +41,39 @@ export function inSeason(dt: DateTime, season: Season): boolean {
   return cur >= start || cur <= end;
 }
 
+/** One sweep window as instants. */
+export interface SweepWindow {
+  start: DateTime;
+  end: DateTime;
+}
+
+/** The sweep that starts on `day` (read in the schedule's timezone), or null. */
+export function sweepOn(schedule: CleaningSchedule, day: DateTime): SweepWindow | null {
+  const d = day.setZone(schedule.timezone).startOf('day');
+  const swept = schedule.explicitDates?.length
+    ? schedule.explicitDates.includes(d.toISODate()!)
+    : inSeason(d, schedule.season) && dayMatchesRules(d, schedule.rules);
+  if (!swept) return null;
+  const at = (hhmm: string) => {
+    const [hour, minute] = hhmm.split(':').map((n) => parseInt(n, 10));
+    return d.set({ hour, minute });
+  };
+  const start = at(schedule.windowStart);
+  const end = at(schedule.windowEnd);
+  // A window like 10pm-2am ends on the following day.
+  return { start, end: end > start ? end : end.plus({ days: 1 }) };
+}
+
+/** The sweep in progress at `now`, or null. Checks yesterday for overnight windows. */
+export function currentSweep(schedule: CleaningSchedule, now: number): SweepWindow | null {
+  const today = DateTime.fromMillis(now, { zone: schedule.timezone });
+  for (const day of [today, today.minus({ days: 1 })]) {
+    const w = sweepOn(schedule, day);
+    if (w && w.start.toMillis() <= now && now < w.end.toMillis()) return w;
+  }
+  return null;
+}
+
 /**
  * The next cleaning datetime strictly after `from`, or null within the horizon.
  * Scans day-by-day from `from`'s local day, taking the first in-season day that

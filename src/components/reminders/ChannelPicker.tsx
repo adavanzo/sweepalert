@@ -28,7 +28,7 @@ export function ChannelPicker({
         <ChannelBtn kind="alarm" active={active === 'alarm'} onPress={() => onChange('alarm')} testID={`${testIDPrefix}-urgent`} />
       </View>
       {active === 'alarm' ? (
-        <T testID={`${testIDPrefix}-urgent-help`} style={{ fontSize: 11, color: c.dim, lineHeight: 15 }}>
+        <T testID={`${testIDPrefix}-urgent-help`} style={{ fontSize: 13, color: c.dim, lineHeight: 18 }}>
           {URGENT_HELP}
         </T>
       ) : null}
@@ -38,11 +38,6 @@ export function ChannelPicker({
 
 function ChannelBtn({ kind, active, onPress, testID }: { kind: Channel; active: boolean; onPress: () => void; testID: string }) {
   const { c } = useTheme();
-  const on = kind === 'push'
-    ? { bg: c.accentT, ink: c.accent, border: c.accent }
-    : { bg: c.badT, ink: c.bad, border: c.bad };
-  const off = { bg: c.card2, ink: c.dim, border: c.line };
-  const s = active ? on : off;
   const label = CHANNEL_LABELS[kind];
   return (
     <Pressable
@@ -51,9 +46,18 @@ function ChannelBtn({ kind, active, onPress, testID }: { kind: Channel; active: 
       accessibilityRole="button"
       accessibilityLabel={`${label} channel`}
       accessibilityState={{ selected: active }}
-      style={{ flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: s.border, backgroundColor: s.bg, alignItems: 'center' }}
+      style={{
+        flex: 1,
+        minHeight: 44,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderRadius: 22,
+        borderWidth: 1,
+        borderColor: active ? c.accent : c.line,
+        backgroundColor: active ? c.accentT : c.card,
+      }}
     >
-      <T style={{ fontSize: 12, fontWeight: '600', color: s.ink }}>{label}</T>
+      <T style={{ fontSize: 14, fontWeight: '600', color: active ? c.accent : c.dim }}>{label}</T>
     </Pressable>
   );
 }

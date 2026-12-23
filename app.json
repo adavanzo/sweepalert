@@ -5,9 +5,12 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "sweepalert",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "splash": {
-      "backgroundColor": "#efeeea"
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#eeebfd"
     },
     "assetBundlePatterns": ["**/*"],
     "ios": {
@@ -20,6 +23,10 @@
     },
     "android": {
       "package": "com.sweepalert.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#5a3fe0"
+      },
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
@@ -36,7 +43,7 @@
       [
         "expo-notifications",
         {
-          "color": "#6a5cd6"
+          "color": "#5a3fe0"
         }
       ],
       [

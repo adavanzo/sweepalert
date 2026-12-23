@@ -3,8 +3,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 import MapView, { LatLng } from 'react-native-maps';
 
-import { T } from '../components/primitives';
+import { T, Title } from '../components/primitives';
 import { Screen } from '../components/Screen';
+import { StreetView } from '../components/street';
+import { useNow } from '../hooks/useNow';
 import { RootTabParamList } from '../navigation/types';
 import { getProvider } from '../data/providers';
 import { isAlley, nearestSegment } from '../data/providers/samSegments';
@@ -16,6 +18,9 @@ import {
 } from '../services/location';
 import { log } from '../services/log';
 import * as nfc from '../services/nfc';
+import { dayInline, sideText, statusOf, timeText, untilText, upcomingSweeps } from '../services/format';
+import { useOtherSide } from '../services/otherSide';
+import { currentSweep } from '../services/scheduling';
 import { useStore } from '../state/store';
 import { useTheme } from '../theme/ThemeContext';
 import { CleaningSchedule, ParkingSpot, StreetChoice, StreetSide } from '../types';
@@ -280,16 +285,36 @@ export function ParkScreen({ route, navigation }: Props) {
   };
 
   const coordStr = `${coord.latitude.toFixed(5)}, ${coord.longitude.toFixed(5)}`;
-  const detected = useMemo(
-    () => ({
-      // Always the geocoded address of the exact pin — no seed-data fallback.
-      addr: address || (geocoding ? 'Locating address…' : coordStr),
-      block: schedule?.blockLabel ?? '',
-      sched: schedule?.scheduleLabel ?? '',
-      season: schedule?.seasonLabel ?? '',
-    }),
-    [address, schedule, geocoding, coordStr],
-  );
+  // Always the geocoded address of the exact pin, never a seed-data fallback.
+  const shownAddress = address || (geocoding ? 'Finding the address…' : coordStr);
+
+  // What each side of the street means for you, to the minute.
+  const now = useNow(60_000);
+  const other = useOtherSide(useMemo(() => ({ lat: coord.latitude, lng: coord.longitude }), [coord]), schedule);
+  const outlook = useMemo(() => {
+    const soonest = (sch: CleaningSchedule | null) => (sch ? upcomingSweeps(sch, now, 1)[0] : undefined);
+    const text = (w: ReturnType<typeof soonest>) => (w ? `Swept ${dayInline(w.start, now)}, ${timeText(w.start)}` : 'No sweeps in season');
+    const mine = soonest(schedule);
+    const sides: Partial<Record<StreetSide, string>> = {};
+    if (schedule) {
+      for (const side of schedule.side === 'both' ? (['even', 'odd'] as const) : [schedule.side]) sides[side] = text(mine);
+    }
+    if (other) sides[other.side] = text(soonest(other));
+    const sweeping = !!schedule && !!currentSweep(schedule, now);
+    return {
+      sides,
+      curb: mine ? statusOf(sweeping ? 0 : mine.start.toMillis() - now, c).curb : c.curb,
+      line: !schedule
+        ? null
+        : sweeping
+          ? 'This side is being swept now.'
+          : mine && mine.start.toMillis() - now < 2 * 3600_000
+            ? `This side is swept at ${untilText(mine.start, now)}.`
+          : mine
+            ? `You’re good until ${untilText(mine.start, now)}.`
+            : 'No sweeps in season here.',
+    };
+  }, [schedule, other, now, c]);
 
   // Nearby real streets (alleys excluded) for the "which street?" selector,
   // always including the current street so it shows as selected.
@@ -315,18 +340,19 @@ export function ParkScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <T style={{ fontSize: 26, fontWeight: '800', letterSpacing: -0.7 }}>Park a car</T>
-        <T style={{ fontSize: 13, color: c.dim }}>
-          {fromBluetooth
-            ? 'Where your car’s Bluetooth disconnected. Check the street and side, then save.'
+      <Title
+        sub={
+          fromBluetooth
+            ? 'This is where your car’s Bluetooth disconnected. Check the street and side, then save.'
             : busy && !located
               ? 'Finding your location…'
               : located
-                ? 'Centered on where you are — nudge the pin if needed.'
-                : 'Drag the pin to the exact spot.'}
-        </T>
-      </View>
+                ? 'Move the pin if it’s not quite right.'
+                : 'Drag the pin to the exact spot.'
+        }
+      >
+        Where did you park?
+      </Title>
 
       <CaptureControls
         capture={capture}
@@ -339,9 +365,7 @@ export function ParkScreen({ route, navigation }: Props) {
 
       <ParkMap mapRef={mapRef} coord={coord} accuracyM={accuracyM} busy={busy} onPlacePin={placePin} />
 
-      <DetectedBlockCard unsupported={unsupported} detected={detected} schedule={schedule} geocoding={geocoding}>
-        <CarAssignPicker cars={cars} assignId={assignId} onAssign={setAssignId} />
-      </DetectedBlockCard>
+      <DetectedBlockCard unsupported={unsupported} address={shownAddress} schedule={schedule} geocoding={geocoding} />
 
       {/* Street selector — real streets only, nearest first; only worth
           showing when there's an actual choice to make. */}
@@ -350,7 +374,27 @@ export function ParkScreen({ route, navigation }: Props) {
       )}
       {/* GPS can't reliably tell the two curbs apart, and the sides are swept on
           different days, so the side is always correctable. */}
-      {!unsupported && inBoston && !!currentStreet && <SidePicker selected={currentSide} onChoose={chooseSide} />}
+      {!unsupported && inBoston && !!currentStreet && (
+        <View style={{ gap: 12 }}>
+          <T accessibilityRole="header" style={{ fontSize: 20, fontWeight: '600', letterSpacing: -0.3 }}>
+            Which side are you on?
+          </T>
+          <StreetView
+            color={cars.find((x) => x.id === assignId)?.color ?? c.accent}
+            curb={outlook.curb}
+            farCurb={schedule?.side === 'both' ? outlook.curb : undefined}
+            height={130}
+            accessibilityLabel={currentSide ? `Parked on ${sideText(currentSide)} of ${currentStreet}` : currentStreet}
+            style={{ borderRadius: 18 }}
+          />
+          <SidePicker selected={currentSide} next={outlook.sides} onChoose={chooseSide} />
+        </View>
+      )}
+      {!unsupported && !geocoding && outlook.line ? (
+        <T style={{ fontSize: 18, fontWeight: '600' }}>{outlook.line}</T>
+      ) : null}
+
+      {cars.length > 0 && <CarAssignPicker cars={cars} assignId={assignId} onAssign={setAssignId} />}
 
       <SaveSpotAction unsupported={unsupported} saved={saved} activeReminders={activeReminders} onSave={onSave} />
     </Screen>

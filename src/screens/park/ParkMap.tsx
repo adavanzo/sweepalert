@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import MapView, { Circle, LatLng, Marker, Region } from 'react-native-maps';
 
-import { Mono } from '../../components/primitives';
+import { Num } from '../../components/primitives';
 import { useTheme } from '../../theme/ThemeContext';
 
 /** Default map region (and initial pin) before we have a real fix. */
@@ -22,7 +22,7 @@ type Props = {
 export function ParkMap({ mapRef, coord, accuracyM, busy, onPlacePin }: Props) {
   const { c, isDark } = useTheme();
   return (
-    <View style={{ height: 290, borderRadius: 26, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
+    <View style={{ height: 290, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: c.line }}>
       <MapView
         ref={mapRef}
         style={{ flex: 1 }}
@@ -50,9 +50,9 @@ export function ParkMap({ mapRef, coord, accuracyM, busy, onPlacePin }: Props) {
       {busy && (
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.06)' }}>
           <ActivityIndicator color={c.accent} />
-          <Mono style={{ fontSize: 11, color: c.dim }}>
-            {accuracyM != null ? `refining… ±${Math.round(accuracyM)}m` : 'finding your location…'}
-          </Mono>
+          <Num style={{ fontSize: 13, color: c.dim }}>
+            {accuracyM != null ? `Refining… ±${Math.round(accuracyM)}m` : 'Finding your location…'}
+          </Num>
         </View>
       )}
     </View>

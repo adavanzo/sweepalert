@@ -1,73 +1,38 @@
 import React from 'react';
 import { View } from 'react-native';
 
-import { Mono, MonoLabel, T } from '../../components/primitives';
+import { Card, T } from '../../components/primitives';
+import { seasonText } from '../../services/format';
 import { useTheme } from '../../theme/ThemeContext';
 import { CleaningSchedule } from '../../types';
 
-export type DetectedInfo = { addr: string; block: string; sched: string; season: string };
-
 type Props = {
   unsupported: boolean;
-  detected: DetectedInfo;
+  address: string;
   schedule: CleaningSchedule | null;
   geocoding: boolean;
-  /** Rendered at the bottom of the card (the "Assign to" car picker). */
-  children?: React.ReactNode;
 };
 
-/** The detected block + schedule, or an out-of-coverage notice. */
-export function DetectedBlockCard({ unsupported, detected, schedule, geocoding, children }: Props) {
+/** The detected address + schedule, or an out-of-coverage notice. */
+export function DetectedBlockCard({ unsupported, address, schedule, geocoding }: Props) {
   const { c } = useTheme();
+  const [title, body] = unsupported
+    ? [
+        'Not covered here yet',
+        'SweepAlert covers Boston and Cambridge. You can still save where you parked, but there won’t be cleaning reminders.',
+      ]
+    : schedule
+      ? [schedule.scheduleLabel, seasonText(schedule.seasonLabel)]
+      : geocoding
+        ? ['Looking up the cleaning days…', '']
+        : ['No street-cleaning data here', 'If you’re in Boston, try picking the street below.'];
   return (
-    <View style={{ padding: 18, borderRadius: 24, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, gap: 14 }}>
-      {unsupported ? (
-        <>
-          <View style={{ gap: 5 }}>
-            <MonoLabel>OUTSIDE COVERAGE</MonoLabel>
-            <T style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.3 }}>Not supported here yet</T>
-            <T style={{ fontSize: 13, fontWeight: '500', color: c.dim }}>
-              {detected.addr}
-            </T>
-          </View>
-          <View style={{ padding: 14, borderRadius: 16, backgroundColor: c.warnT, gap: 6 }}>
-            <T style={{ fontSize: 14, fontWeight: '700', color: c.warn }}>
-              SweepAlert covers Boston and Cambridge. This spot is outside both.
-            </T>
-            <Mono style={{ fontSize: 11.5, color: c.dim }}>
-              You can still save where you parked, but there are no cleaning reminders for this area.
-            </Mono>
-          </View>
-        </>
-      ) : (
-        <>
-          <View style={{ gap: 5 }}>
-            <MonoLabel>DETECTED BLOCK</MonoLabel>
-            <T style={{ fontSize: 18, fontWeight: '700', letterSpacing: -0.3 }}>{detected.addr}</T>
-            {!!detected.block && (
-              <T style={{ fontSize: 13, fontWeight: '500', color: c.dim }}>{detected.block}</T>
-            )}
-          </View>
-          {schedule ? (
-            <View style={{ padding: 14, borderRadius: 16, backgroundColor: c.accentT, gap: 6 }}>
-              <T style={{ fontSize: 14, fontWeight: '700', color: c.accent }}>{detected.sched}</T>
-              <Mono style={{ fontSize: 11.5, color: c.dim }}>{detected.season}</Mono>
-            </View>
-          ) : (
-            <View style={{ padding: 14, borderRadius: 16, backgroundColor: c.card2, gap: 6 }}>
-              <T style={{ fontSize: 13, fontWeight: '600', color: c.dim }}>
-                {geocoding ? 'Looking up the cleaning schedule…' : 'No street-cleaning data for this location.'}
-              </T>
-              {!geocoding && (
-                <Mono style={{ fontSize: 11, color: c.dim }}>
-                  SweepAlert covers Boston and Cambridge. If you’re in Boston, try picking the street below.
-                </Mono>
-              )}
-            </View>
-          )}
-        </>
-      )}
-      {children}
-    </View>
+    <Card style={{ gap: 12 }}>
+      <T style={{ fontSize: 17, lineHeight: 23, fontWeight: '600' }}>{address}</T>
+      <View style={{ gap: 3, paddingTop: 12, borderTopWidth: 1, borderTopColor: c.line }}>
+        <T style={{ fontSize: 15, lineHeight: 21, fontWeight: '500', color: unsupported ? c.warn : c.ink }}>{title}</T>
+        {body ? <T style={{ fontSize: 14, lineHeight: 20, color: c.dim }}>{body}</T> : null}
+      </View>
+    </Card>
   );
 }

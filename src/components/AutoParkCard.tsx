@@ -5,7 +5,7 @@ import { autoParkSupported } from '../services/autoPark';
 import { getPermissionState, requestPermission } from '../services/notifications';
 import { useTheme } from '../theme/ThemeContext';
 import { Button } from './Button';
-import { Card, MonoLabel, T } from './primitives';
+import { Card, T } from './primitives';
 
 /** How to link one car's Bluetooth to SweepAlert through iOS Shortcuts. */
 export function AutoParkCard({ carName }: { carName: string }) {
@@ -33,7 +33,7 @@ export function AutoParkCard({ carName }: { carName: string }) {
 
   return (
     <Card style={{ gap: 12 }}>
-      <MonoLabel>PARKING DETECTION</MonoLabel>
+      <T accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600' }}>Parking detection</T>
       <T style={{ fontSize: 13.5, color: c.dim }}>
         When your iPhone disconnects from {carName}’s Bluetooth, SweepAlert can ask to save where you parked.
       </T>
@@ -41,8 +41,8 @@ export function AutoParkCard({ carName }: { carName: string }) {
         <>
           {steps.map((s, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: 10 }}>
-              <T style={{ fontSize: 13.5, fontWeight: '700', color: c.accent }}>{i + 1}</T>
-              <T style={{ fontSize: 13.5, flex: 1 }}>{s}</T>
+              <T style={{ fontSize: 14, fontWeight: '600', color: c.accent }}>{i + 1}</T>
+              <T style={{ fontSize: 14, lineHeight: 20, flex: 1 }}>{s}</T>
             </View>
           ))}
           <Button title="Open Shortcuts" onPress={openShortcuts} />

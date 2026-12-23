@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '../components/Button';
-import { Mono, T } from '../components/primitives';
+import { Card, T, Title } from '../components/primitives';
 import { Screen } from '../components/Screen';
 import { useNow } from '../hooks/useNow';
 import { decorateCar } from '../services/format';
@@ -28,21 +28,23 @@ export function AlertsScreen() {
       .map((car) => {
         const v = decorateCar(car, now, c);
         if (!v.hasSchedule) return null;
-        const label = v.nextLabel.replace('NEXT SWEEP ', '');
+        if (v.sweeping) {
+          return { title: `Move ${car.name} now`, body: `${v.spot} is being swept.`, when: 'Now', color: c.curbBad };
+        }
         if (v.status.key === 'now') {
-          return { title: `Move your ${car.name}`, body: `${v.spot}. Sweep imminent — ${v.countdown} left.`, when: 'now', color: c.bad };
+          return { title: `Move ${car.name}`, body: `${v.spot}. Sweeping starts in ${v.countdown}.`, when: 'Now', color: c.curbBad };
         }
         if (v.status.key === 'soon') {
-          return { title: `${car.name} — sweep soon`, body: `Next sweep ${label}. Move within ${v.countdown}.`, when: 'today', color: c.warn };
+          return { title: `${car.name}: sweep soon`, body: `Next sweep ${v.nextLabel}. Move within ${v.countdown}.`, when: 'Today', color: c.curbWarn };
         }
-        return { title: `${car.name} is safe`, body: `Next sweep ${label}. Nothing to do yet.`, when: 'upcoming', color: c.ok };
+        return { title: `${car.name} is safe`, body: `Next sweep ${v.nextLabel}. Nothing to do yet.`, when: 'Upcoming', color: c.curbOk };
       })
       .filter(Boolean) as AlertRow[];
 
     rows.push({
       title: 'Season awareness on',
-      body: 'Boston sweeps roughly April 1 – Nov 30 (March 1 – Dec 31 in the North End, South End and Beacon Hill). Off-season sweeps are skipped automatically.',
-      when: 'info',
+      body: 'Boston sweeps roughly April 1 to November 30 (March 1 to December 31 in the North End, South End and Beacon Hill). Off-season sweeps are skipped automatically.',
+      when: 'Info',
       color: c.accent,
     });
     return rows;
@@ -50,24 +52,21 @@ export function AlertsScreen() {
 
   return (
     <Screen>
-      <View style={{ gap: 4 }}>
-        <T style={{ fontSize: 26, fontWeight: '800', letterSpacing: -0.7 }}>Alerts</T>
-        <T style={{ fontSize: 13, color: c.dim }}>Everything SweepAlert is watching.</T>
-      </View>
+      <Title sub="Everything SweepAlert is watching.">Alerts</Title>
 
-      <Button title="Preview a push notification" variant="accentTint" onPress={() => firePreview(cars[0])} style={{ paddingVertical: 15 }} />
+      <Button title="Preview a push notification" variant="accentTint" onPress={() => firePreview(cars[0])} />
 
       {alerts.map((a, i) => (
-        <View key={i} style={{ padding: 15, borderRadius: 20, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, flexDirection: 'row', gap: 12 }}>
-          <View style={{ width: 8, borderRadius: 999, backgroundColor: a.color }} />
+        <Card key={i} style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 5, backgroundColor: a.color }} />
           <View style={{ flex: 1, gap: 5 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-              <T style={{ fontSize: 14, fontWeight: '700', flex: 1 }}>{a.title}</T>
-              <Mono style={{ fontSize: 10.5, color: c.dim }}>{a.when}</Mono>
+              <T style={{ fontSize: 15, fontWeight: '600', flex: 1 }}>{a.title}</T>
+              <T style={{ fontSize: 13, color: c.dim }}>{a.when}</T>
             </View>
-            <T style={{ fontSize: 12.5, color: c.dim, lineHeight: 17 }}>{a.body}</T>
+            <T style={{ fontSize: 14, color: c.dim, lineHeight: 20 }}>{a.body}</T>
           </View>
-        </View>
+        </Card>
       ))}
     </Screen>
   );

@@ -1,9 +1,11 @@
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '../components/icons';
+import { T } from '../components/primitives';
 import { AlertsScreen } from '../screens/AlertsScreen';
 import { CarDetailScreen } from '../screens/CarDetailScreen';
 import { LookupScreen } from '../screens/LookupScreen';
@@ -33,20 +35,18 @@ function CarsNavigator() {
   );
 }
 
-/** Custom rounded pill tab bar, matching the SweepAlert design. */
+/** Icon + label tab bar. */
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const labels: Record<string, string> = { Cars: 'Cars', Park: 'Park', Lookup: 'Lookup', Alerts: 'Alerts', Settings: 'Settings' };
 
   return (
     <View
       style={{
         flexDirection: 'row',
-        gap: 6,
-        paddingHorizontal: 14,
-        paddingTop: 10,
-        paddingBottom: insets.bottom + 10,
+        paddingHorizontal: 8,
+        paddingTop: 6,
+        paddingBottom: Math.max(insets.bottom - 6, 8),
         backgroundColor: c.card,
         borderTopWidth: 1,
         borderTopColor: c.line,
@@ -54,6 +54,7 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
     >
       {state.routes.map((route, i) => {
         const focused = state.index === i;
+        const color = focused ? c.accent : c.dim;
         return (
           <Pressable
             key={route.key}
@@ -61,17 +62,13 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
               const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
               if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
             }}
-            style={{
-              flex: 1,
-              paddingVertical: 11,
-              borderRadius: 14,
-              alignItems: 'center',
-              backgroundColor: focused ? c.accentT : 'transparent',
-            }}
+            accessibilityRole="tab"
+            accessibilityLabel={route.name}
+            accessibilityState={{ selected: focused }}
+            style={{ flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 3 }}
           >
-            <Text style={{ fontWeight: '700', fontSize: 12.5, color: focused ? c.accent : c.dim }}>
-              {labels[route.name] ?? route.name}
-            </Text>
+            <Icon name={route.name as keyof RootTabParamList} color={color} size={25} strokeWidth={focused ? 2.1 : 1.7} />
+            <T style={{ fontSize: 12, fontWeight: focused ? '600' : '500', color }}>{route.name}</T>
           </Pressable>
         );
       })}

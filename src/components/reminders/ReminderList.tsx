@@ -13,7 +13,8 @@ import { ADDABLE_PRESETS, ReminderPreset } from '../../services/presets';
 import { DUPLICATE_MESSAGE, fromReminder, ReminderTiming } from '../../services/reminderTiming';
 import { useTheme } from '../../theme/ThemeContext';
 import { Channel, CleaningSchedule } from '../../types';
-import { MonoLabel, T, Toggle } from '../primitives';
+import { Icon } from '../icons';
+import { Card, T, Toggle } from '../primitives';
 import { ChannelPicker } from './ChannelPicker';
 import { TimingEditor, TimingSave } from './TimingEditor';
 
@@ -70,7 +71,7 @@ export function ReminderList({
   return (
     <>
       {items.length === 0 && emptyText ? (
-        <T testID={`${idPrefix}-empty`} style={{ fontSize: 13, color: c.dim }}>{emptyText}</T>
+        <T testID={`${idPrefix}-empty`} style={{ fontSize: 14, color: c.dim }}>{emptyText}</T>
       ) : null}
 
       {items.map((r, i) => {
@@ -78,7 +79,7 @@ export function ReminderList({
           return (
             <TimingEditor
               key={r.id}
-              title="EDIT REMINDER"
+              title="Edit reminder"
               initial={fromReminder(r)}
               initialChannel={r.channel}
               schedule={schedule}
@@ -94,11 +95,7 @@ export function ReminderList({
         }
         const on = r.enabled ?? true;
         return (
-          <View
-            key={r.id}
-            testID={`${idPrefix}-row-${i}`}
-            style={{ padding: 15, borderRadius: 20, backgroundColor: c.card, borderWidth: 1, borderColor: c.line, gap: 13 }}
-          >
+          <Card key={r.id} testID={`${idPrefix}-row-${i}`} style={{ gap: 13 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <Pressable
                 onPress={() => {
@@ -108,10 +105,10 @@ export function ReminderList({
                 testID={`${idPrefix}-label-${i}`}
                 accessibilityRole="button"
                 accessibilityLabel={`Edit ${r.label}`}
-                style={{ flex: 1, gap: 2 }}
+                style={{ flex: 1, minHeight: 44, justifyContent: 'center', gap: 2 }}
               >
-                <T style={{ fontSize: 15, fontWeight: '700', color: on ? c.ink : c.dim }}>{r.label}</T>
-                <T style={{ fontSize: 11, color: c.dim }}>Tap to change time</T>
+                <T style={{ fontSize: 15, fontWeight: '600', color: on ? c.ink : c.dim }}>{r.label}</T>
+                <T style={{ fontSize: 13, color: c.dim }}>Tap to change time</T>
               </Pressable>
               <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
                 {onToggle ? (
@@ -130,9 +127,11 @@ export function ReminderList({
                   testID={`${idPrefix}-remove-${i}`}
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${r.label}`}
-                  style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: c.line, backgroundColor: c.card2, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <T style={{ fontSize: 14, color: c.dim, marginTop: -2 }}>−</T>
+                  <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: c.card2, alignItems: 'center', justifyContent: 'center' }}>
+                    <T style={{ fontSize: 17, color: c.dim, marginTop: -2 }}>−</T>
+                  </View>
                 </Pressable>
               </View>
             </View>
@@ -141,13 +140,13 @@ export function ReminderList({
               onChange={(ch) => onChannel(r.id, ch)}
               testIDPrefix={`${idPrefix}-channel-${i}`}
             />
-          </View>
+          </Card>
         );
       })}
 
       {editing === 'new' ? (
         <TimingEditor
-          title="CUSTOM REMINDER"
+          title="Custom reminder"
           initial={NEW_TIMING}
           initialChannel="push"
           schedule={schedule}
@@ -160,11 +159,11 @@ export function ReminderList({
           }}
         />
       ) : (
-        <View style={{ padding: 16, borderRadius: 22, backgroundColor: c.card2, borderWidth: 1, borderColor: c.line, borderStyle: 'dashed', gap: 11 }}>
-          <MonoLabel>ADD A REMINDER</MonoLabel>
+        <Card style={{ gap: 11 }}>
+          <T style={{ fontSize: 17, fontWeight: '600' }}>Add a reminder</T>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
             {ADDABLE_PRESETS.map((p) => (
-              <Chip key={p.label} label={`+ ${p.label}`} onPress={() => addPreset(p)} testID={presetTestID(p.label)} a11y={`Add ${p.label}`} />
+              <Chip key={p.label} label={p.label} onPress={() => addPreset(p)} testID={presetTestID(p.label)} a11y={`Add ${p.label}`} plus />
             ))}
             <Chip
               label="Custom…"
@@ -178,15 +177,15 @@ export function ReminderList({
             />
           </View>
           {message ? (
-            <T testID={`${idPrefix}-message`} style={{ fontSize: 12.5, color: c.bad, fontWeight: '600' }}>{message}</T>
+            <T testID={`${idPrefix}-message`} style={{ fontSize: 13.5, color: c.bad, fontWeight: '600' }}>{message}</T>
           ) : null}
-        </View>
+        </Card>
       )}
     </>
   );
 }
 
-function Chip({ label, onPress, testID, a11y, accent }: { label: string; onPress: () => void; testID: string; a11y: string; accent?: boolean }) {
+function Chip({ label, onPress, testID, a11y, accent, plus }: { label: string; onPress: () => void; testID: string; a11y: string; accent?: boolean; plus?: boolean }) {
   const { c } = useTheme();
   return (
     <Pressable
@@ -194,9 +193,10 @@ function Chip({ label, onPress, testID, a11y, accent }: { label: string; onPress
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      style={{ paddingVertical: 10, paddingHorizontal: 13, borderRadius: 999, borderWidth: 1, borderColor: accent ? c.accent : c.line, backgroundColor: accent ? c.accentT : c.card }}
+      style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, borderRadius: 22, borderWidth: 1, borderColor: accent ? c.accent : c.line, backgroundColor: accent ? c.accentT : c.card }}
     >
-      <T style={{ fontSize: 12.5, fontWeight: '600', color: accent ? c.accent : c.ink }}>{label}</T>
+      {plus ? <Icon name="plus" color={c.accent} size={15} strokeWidth={2.4} /> : null}
+      <T style={{ fontSize: 14, fontWeight: '600', color: accent ? c.accent : c.ink }}>{label}</T>
     </Pressable>
   );
 }

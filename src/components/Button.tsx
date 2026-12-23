@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleProp, Text, TextStyle, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, TextStyle, ViewStyle } from 'react-native';
 
 import { useTheme } from '../theme/ThemeContext';
+import { T } from './primitives';
 
 type Variant = 'primary' | 'ghost' | 'danger' | 'accentTint';
 
@@ -31,7 +32,7 @@ export function Button({
     accentTint: c.accentT,
   };
   const fg: Record<Variant, string> = {
-    primary: '#fff',
+    primary: c.onAccent,
     ghost: c.ink,
     danger: c.bad,
     accentTint: c.accent,
@@ -40,7 +41,7 @@ export function Button({
     primary: undefined,
     ghost: c.line,
     danger: c.badT,
-    accentTint: c.accent,
+    accentTint: undefined,
   };
 
   return (
@@ -51,9 +52,10 @@ export function Button({
       accessibilityLabel={accessibilityLabel ?? title}
       style={({ pressed }) => [
         {
-          paddingVertical: 16,
+          minHeight: 52,
+          paddingVertical: 12,
           paddingHorizontal: 18,
-          borderRadius: 18,
+          borderRadius: 26,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: bg[variant],
@@ -64,7 +66,7 @@ export function Button({
         style,
       ]}
     >
-      <Text style={[{ fontWeight: '700', fontSize: 15, color: fg[variant] }, textStyle]}>{title}</Text>
+      <T style={[{ fontWeight: '600', fontSize: 16, color: fg[variant], textAlign: 'center' }, textStyle]}>{title}</T>
     </Pressable>
   );
 }

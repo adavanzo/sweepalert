@@ -8,7 +8,7 @@ import { useTheme } from '../theme/ThemeContext';
 export function Screen({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const pad = { paddingTop: 8, paddingBottom: 24, paddingHorizontal: 20 };
+  const pad = { paddingTop: 8, paddingBottom: 24, paddingHorizontal: 16 };
 
   // The top inset pads the frame, not the scrolled content, so content is
   // clipped below the status bar instead of sliding under the clock.

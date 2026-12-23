@@ -24,7 +24,7 @@ import { CLEANINGS_AHEAD, computeFireTime, getUpcomingCleanings } from '../../se
 import { useTheme } from '../../theme/ThemeContext';
 import { Channel, CleaningSchedule } from '../../types';
 import { Button } from '../Button';
-import { Mono, MonoLabel, T } from '../primitives';
+import { Card, Label, Num, T } from '../primitives';
 import { ChannelPicker } from './ChannelPicker';
 
 export interface TimingSave {
@@ -105,13 +105,10 @@ export function TimingEditor({
   const clock12 = `${((h24 + 11) % 12) + 1}:${String(cm).padStart(2, '0')} ${h24 < 12 ? 'AM' : 'PM'}`;
 
   return (
-    <View
-      testID="timing-editor"
-      style={{ padding: 15, borderRadius: 20, backgroundColor: c.card, borderWidth: 1, borderColor: c.accent, gap: 13 }}
-    >
+    <Card testID="timing-editor" style={{ borderColor: c.accent, gap: 13 }}>
       <View style={{ gap: 3 }}>
-        <MonoLabel>{title}</MonoLabel>
-        <T testID="timing-label" style={{ fontSize: 17, fontWeight: '800', letterSpacing: -0.3 }}>{label}</T>
+        <Label>{title}</Label>
+        <T testID="timing-label" style={{ fontSize: 17, fontWeight: '600' }}>{label}</T>
       </View>
 
       <StepRow
@@ -168,16 +165,16 @@ export function TimingEditor({
       <ChannelPicker active={channel} onChange={(v) => edit(() => setChannel(v))} testIDPrefix="timing-channel" />
 
       {preview ? (
-        <Mono testID="timing-preview" style={{ fontSize: 12, color: c.dim }}>{preview}</Mono>
+        <Num testID="timing-preview" style={{ fontSize: 13.5, color: c.dim }}>{preview}</Num>
       ) : null}
       {error ? (
-        <T testID="timing-error" style={{ fontSize: 12.5, color: c.bad, fontWeight: '600' }}>{error}</T>
+        <T testID="timing-error" style={{ fontSize: 13.5, color: c.bad, fontWeight: '600' }}>{error}</T>
       ) : null}
       {warning ? (
-        <T testID="timing-warning" style={{ fontSize: 12, color: c.warn }}>{warning}</T>
+        <T testID="timing-warning" style={{ fontSize: 13.5, color: c.warn }}>{warning}</T>
       ) : null}
       {saveError ? (
-        <T testID="timing-save-error" style={{ fontSize: 12.5, color: c.bad, fontWeight: '600' }}>{saveError}</T>
+        <T testID="timing-save-error" style={{ fontSize: 13.5, color: c.bad, fontWeight: '600' }}>{saveError}</T>
       ) : null}
 
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -187,19 +184,19 @@ export function TimingEditor({
           onPress={onCancel}
           testID="timing-cancel"
           accessibilityLabel="Cancel editing reminder"
-          style={{ flex: 1, paddingVertical: 12 }}
-          textStyle={{ fontSize: 14 }}
+          style={{ flex: 1 }}
+          textStyle={{ fontSize: 15 }}
         />
         <Button
           title={saving ? 'Saving…' : 'Save'}
           onPress={save}
           testID="timing-save"
           accessibilityLabel="Save reminder"
-          style={{ flex: 1, paddingVertical: 12, opacity: error ? 0.45 : 1 }}
-          textStyle={{ fontSize: 14 }}
+          style={{ flex: 1, opacity: error ? 0.45 : 1 }}
+          textStyle={{ fontSize: 15 }}
         />
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -223,10 +220,10 @@ function StepRow({
   const { c } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-      <T style={{ fontSize: 13.5, fontWeight: '600', flex: 1 }}>{title}</T>
+      <T style={{ fontSize: 15, fontWeight: '600', flex: 1 }}>{title}</T>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <StepBtn glyph="−" onPress={onMinus} disabled={minusDisabled} testID={`${idPrefix}-minus`} label={`${title} decrease`} />
-        <Mono testID={`${idPrefix}-value`} style={{ fontSize: 14, color: c.ink, minWidth: 72, textAlign: 'center' }}>{value}</Mono>
+        <Num testID={`${idPrefix}-value`} style={{ fontSize: 15, color: c.ink, minWidth: 72, textAlign: 'center' }}>{value}</Num>
         <StepBtn glyph="+" onPress={onPlus} disabled={plusDisabled} testID={`${idPrefix}-plus`} label={`${title} increase`} />
       </View>
     </View>
@@ -242,8 +239,7 @@ function StepBtn({ glyph, onPress, disabled, testID, label }: { glyph: string; o
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
-      hitSlop={4}
-      style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: c.line, backgroundColor: c.card2, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}
+      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: c.line, backgroundColor: c.card2, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}
     >
       <T style={{ fontSize: 17, fontWeight: '600', color: c.ink, marginTop: -2 }}>{glyph}</T>
     </Pressable>
@@ -259,9 +255,9 @@ function ModeBtn({ label, active, onPress, testID }: { label: string; active: bo
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
-      style={{ flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: active ? c.ink : c.line, backgroundColor: active ? c.ink : c.card2, alignItems: 'center' }}
+      style={{ flex: 1, minHeight: 44, justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: active ? c.accent : c.line, backgroundColor: active ? c.accentT : c.card, alignItems: 'center' }}
     >
-      <T style={{ fontSize: 12, fontWeight: '700', color: active ? c.bg : c.dim }}>{label}</T>
+      <T style={{ fontSize: 14, fontWeight: '600', color: active ? c.accent : c.dim }}>{label}</T>
     </Pressable>
   );
 }

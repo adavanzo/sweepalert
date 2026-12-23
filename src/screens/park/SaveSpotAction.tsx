@@ -17,12 +17,12 @@ export function SaveSpotAction({ unsupported, saved, activeReminders, onSave }: 
   const { c } = useTheme();
   return (
     <>
-      <Button title={unsupported ? 'Save location anyway' : 'Save parking spot'} onPress={onSave} />
+      <Button title={unsupported ? 'Save location anyway' : 'Save spot'} onPress={onSave} />
       {saved && (
-        <T style={{ textAlign: 'center', fontSize: 12.5, fontWeight: '500', color: unsupported ? c.warn : c.ok }}>
+        <T style={{ textAlign: 'center', fontSize: 14.5, fontWeight: '500', color: unsupported ? c.warn : c.ok }}>
           {unsupported
-            ? 'Location saved. No cleaning schedule for this area — no reminders set.'
-            : `Saved. ${activeReminders} reminders set for this block.`}
+            ? 'Location saved. There are no reminders, because this area has no cleaning schedule.'
+            : `Saved, with ${activeReminders} reminder${activeReminders === 1 ? '' : 's'} on.`}
         </T>
       )}
     </>
