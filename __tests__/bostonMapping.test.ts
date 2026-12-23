@@ -168,6 +168,24 @@ describe('pickRow', () => {
     });
     expect(picked).toBe(backBay);
   });
+
+  it('returns null when the only same-name street is across the city', () => {
+    // Byron St: the sweeping data only has East Boston's, not Beacon Hill's.
+    const eastBoston = { ...backBayEven, st_name: 'Byron St', dist_name: 'East Boston' };
+    expect(pickRow([eastBoston], { neighborhood: 'Beacon Hill', side: 'even' })).toBeNull();
+    expect(pickRow([eastBoston], { neighborhood: 'East Boston', side: 'even' })).toBe(eastBoston);
+  });
+
+  it.each([
+    ['Mattapan', 'South Dorchester'],
+    ['Roslindale', 'Jamaica Plain'],
+    ['Fenway', 'Fenway/Kenmore'],
+    ['Downtown', 'Multiple'], // citywide rows
+    ['Somewhere New', 'Back Bay'], // unknown neighborhood: never hide a schedule
+  ])('keeps rows for %s filed under %s', (neighborhood, dist_name) => {
+    const row = { ...backBayEven, dist_name };
+    expect(pickRow([row], { neighborhood })).toBe(row);
+  });
 });
 
 describe('extended winter season', () => {

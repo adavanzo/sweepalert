@@ -14,6 +14,7 @@ import {
   requestPermission,
   reverseGeocodeParts,
 } from '../services/location';
+import { spotAddress } from '../services/address';
 import { log } from '../services/log';
 import * as nfc from '../services/nfc';
 import { useStore } from '../state/store';
@@ -282,13 +283,13 @@ export function ParkScreen({ route, navigation }: Props) {
   const coordStr = `${coord.latitude.toFixed(5)}, ${coord.longitude.toFixed(5)}`;
   const detected = useMemo(
     () => ({
-      // Always the geocoded address of the exact pin — no seed-data fallback.
-      addr: address || (geocoding ? 'Locating address…' : coordStr),
+      // The pin's geocoded address, or the street the user picked instead of it.
+      addr: address ? spotAddress({ address, choice }) : (geocoding ? 'Locating address…' : coordStr),
       block: schedule?.blockLabel ?? '',
       sched: schedule?.scheduleLabel ?? '',
       season: schedule?.seasonLabel ?? '',
     }),
-    [address, schedule, geocoding, coordStr],
+    [address, choice, schedule, geocoding, coordStr],
   );
 
   // Nearby real streets (alleys excluded) for the "which street?" selector,

@@ -16,3 +16,11 @@ it('finds a long street whose own rows come after many cross-street matches', as
   });
   await expect(fetchRowsForStreet('Centre St')).resolves.toEqual([{ st_name: 'Centre St' }]);
 });
+
+it('returns nothing, not unrelated rows, when the street is not in the dataset', async () => {
+  mockFetch.mockResolvedValue({
+    ok: true,
+    json: async () => ({ success: true, result: { records: [{ st_name: 'Broadway', from: 'Silver St' }] } }),
+  });
+  await expect(fetchRowsForStreet('Silver St')).resolves.toEqual([]);
+});

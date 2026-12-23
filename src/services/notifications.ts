@@ -17,6 +17,7 @@ import { DateTime } from 'luxon';
 import { Platform } from 'react-native';
 
 import { Car } from '../types';
+import { spotAddress } from './address';
 import { log } from './log';
 import { ANDROID_CHANNEL_DEFAULT, ANDROID_CHANNEL_URGENT, deliveryFor } from './notificationChannels';
 import { MAX_PER_CAR, planCarNotifications } from './scheduling';
@@ -135,7 +136,7 @@ async function syncNow(car: Car, maxPerCar: number): Promise<Record<string, stri
     const id = await Notifications.scheduleNotificationAsync({
       content: {
         title: urgent ? `🚨 Move ${car.name}` : `🚗 Move ${car.name}`,
-        body: `Sweeping ${when}. ${car.location?.address ?? schedule.address} — ${p.reminder.label}.`,
+        body: `Sweeping ${when}. ${car.location ? spotAddress(car.location) : schedule.address} — ${p.reminder.label}.`,
         data: { carId: car.id, reminderId: p.reminder.id, cleaning: p.cleaning.getTime() },
         sound: 'default',
         // iOS: time-sensitive needs an entitlement this build doesn't carry;

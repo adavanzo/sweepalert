@@ -7,6 +7,7 @@ import { DateTime } from 'luxon';
 
 import { Car } from '../types';
 import { Palette } from '../theme/tokens';
+import { spotAddress } from './address';
 import { getNextCleaning } from './scheduling';
 
 const H = 3600_000;
@@ -77,7 +78,7 @@ export function decorateCar(car: Car, now: number, c: Palette): CarView {
 
   const region = car.schedule?.blockLabel.split(' · ')[0] ?? '';
   const spot = car.location
-    ? [car.location.address, region].filter(Boolean).join(' · ')
+    ? [spotAddress(car.location), region].filter(Boolean).join(' · ')
     : 'No parking spot saved';
 
   return {
