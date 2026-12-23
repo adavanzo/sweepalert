@@ -31,6 +31,7 @@
     "plugins": [
       "./plugins/withFreeTeamSigning",
       "./plugins/withAutoPark",
+      "./plugins/withXcode27",
       "expo-location",
       [
         "expo-notifications",

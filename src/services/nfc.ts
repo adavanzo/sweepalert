@@ -11,12 +11,21 @@
  * `run:android`) on a physical NFC-capable device — see the README.
  */
 
+import { NativeModules } from 'react-native';
+
 // Lazy handle to the native module; null when unavailable.
 type NfcManagerModule = typeof import('react-native-nfc-manager');
 let mod: NfcManagerModule | null | undefined; // undefined = not yet probed
 
 function load(): NfcManagerModule | null {
   if (mod !== undefined) return mod;
+  // Check for the native side before requiring the package: it throws while
+  // loading when that is missing (Expo Go), and Metro shows a full-screen error
+  // for a module that throws on load even though the catch below handles it.
+  if (!NativeModules.NfcManager) {
+    mod = null;
+    return mod;
+  }
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     mod = require('react-native-nfc-manager') as NfcManagerModule;
