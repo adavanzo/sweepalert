@@ -30,6 +30,7 @@
     },
     "plugins": [
       "./plugins/withFreeTeamSigning",
+      "./plugins/withXcode27",
       "expo-location",
       [
         "expo-notifications",
