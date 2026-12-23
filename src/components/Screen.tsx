@@ -8,18 +8,23 @@ import { useTheme } from '../theme/ThemeContext';
 export function Screen({ children, scroll = true }: { children: React.ReactNode; scroll?: boolean }) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const pad = { paddingTop: insets.top + 8, paddingBottom: 24, paddingHorizontal: 20 };
+  const pad = { paddingTop: 8, paddingBottom: 24, paddingHorizontal: 20 };
 
-  if (!scroll) {
-    return <View style={[{ flex: 1, backgroundColor: c.bg }, pad]}>{children}</View>;
-  }
+  // The top inset pads the frame, not the scrolled content, so content is
+  // clipped below the status bar instead of sliding under the clock.
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={[pad, { gap: 16 }]}
-      keyboardShouldPersistTaps="handled"
-    >
-      {children}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      {scroll ? (
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[pad, { gap: 16 }]}
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
+      ) : (
+        <View style={[{ flex: 1 }, pad]}>{children}</View>
+      )}
+    </View>
   );
 }
