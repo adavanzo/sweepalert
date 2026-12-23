@@ -10,6 +10,10 @@ describe('buildStreetName', () => {
     expect(buildStreetName('Marlborough', 'ST')).toBe('Marlborough St');
     expect(buildStreetName('Hadassah', 'WAY')).toBe('Hadassah Way');
   });
+  it('keeps the direction, which is part of the name', () => {
+    expect(buildStreetName('BROADWAY', null, 'W')).toBe('West Broadway');
+    expect(buildStreetName('NEWTON', 'ST', 'E')).toBe('East Newton St');
+  });
 });
 
 describe('pointToPath', () => {

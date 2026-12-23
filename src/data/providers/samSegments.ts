@@ -41,7 +41,7 @@ async function querySam(lat: number, lng: number): Promise<SamFeature[]> {
     inSR: '4326',
     outSR: '4326',
     spatialRel: 'esriSpatialRelIntersects',
-    outFields: 'ST_NAME,ST_TYPE,L_F_ADD,R_F_ADD,NBHD_L,NBHD_R',
+    outFields: 'ST_NAME,ST_TYPE,PRE_DIR,L_F_ADD,R_F_ADD,NBHD_L,NBHD_R',
     returnGeometry: 'true',
     // Results are unordered, so a low cap can drop the nearest street: dense
     // areas (North End) have 150+ segments in this envelope.

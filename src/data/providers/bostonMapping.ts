@@ -48,7 +48,9 @@ export function truthy(v: SweepBool): boolean {
 export function normalizeStreet(s: string): string {
   return s
     .toLowerCase()
-    .replace(/[.,]/g, '')
+    .replace(/[.,'’]/g, '')
+    .replace(/\bmount\b/g, 'mt')
+    .replace(/\bsaint\b/g, 'st')
     .replace(/\bstreet\b/g, 'st')
     .replace(/\bavenue\b/g, 'ave')
     .replace(/\bplace\b/g, 'pl')
@@ -172,9 +174,61 @@ function neighborhoodMatches(row: SweepRow, neighborhood: string): boolean {
 }
 
 /**
- * Choose the sweeping row that applies to a point:
- *   1. side must match (Even/Odd from SAM geometry; side-agnostic rows always apply),
- *   2. score the rest by neighborhood + nearby cross streets and take the best.
+ * Sweeping districts (dist_name) that can cover each neighborhood. The two maps
+ * don't share borders or names (there is no "Mattapan" or "Roslindale" district),
+ * so this lists every district found on a neighborhood's streets, plus adjacent
+ * ones. Built by matching the full dataset to SAM + BPDA geometry, Dec 2026.
+ * Deliberately generous: wrongly hiding a schedule means a missed reminder.
+ */
+const DISTRICTS_BY_NEIGHBORHOOD: Record<string, string[]> = {
+  allston: ['allston/brighton'],
+  brighton: ['allston/brighton'],
+  'back bay': ['back bay', 'fenway/kenmore', 'allston/brighton', 'south end', 'roxbury', 'beacon hill', 'chinatown'],
+  'bay village': ['back bay', 'south end', 'chinatown', 'downtown', 'roxbury'],
+  'beacon hill': ['beacon hill', 'west end', 'downtown', 'back bay'],
+  charlestown: ['charlestown'],
+  chinatown: ['chinatown', 'downtown', 'south end', 'back bay'],
+  dorchester: ['north dorchester', 'south dorchester', 'roxbury', 'south boston', 'jamaica plain'],
+  downtown: ['downtown', 'chinatown', 'beacon hill', 'west end', 'north end', 'back bay', 'south boston', 'south end'],
+  'east boston': ['east boston'],
+  fenway: ['fenway/kenmore', 'back bay', 'allston/brighton', 'mission hill', 'roxbury', 'south end'],
+  'hyde park': ['hyde park', 'west roxbury', 'jamaica plain', 'south dorchester'],
+  'jamaica plain': ['jamaica plain', 'mission hill', 'roxbury', 'west roxbury'],
+  'leather district': ['chinatown', 'downtown', 'south boston'],
+  longwood: ['mission hill', 'fenway/kenmore', 'roxbury'],
+  mattapan: ['south dorchester', 'north dorchester', 'hyde park', 'roxbury', 'jamaica plain'],
+  'mission hill': ['mission hill', 'roxbury', 'jamaica plain', 'fenway/kenmore'],
+  'north end': ['north end', 'downtown', 'west end'],
+  roslindale: ['jamaica plain', 'west roxbury', 'hyde park', 'roxbury', 'south dorchester'],
+  roxbury: [
+    'roxbury', 'north dorchester', 'south dorchester', 'south end', 'mission hill', 'jamaica plain',
+    'fenway/kenmore', 'back bay',
+  ],
+  'south boston': ['south boston', 'downtown', 'south end', 'north dorchester', 'south dorchester'],
+  'south boston waterfront': ['south boston', 'downtown'],
+  'south end': ['south end', 'roxbury', 'back bay', 'chinatown', 'downtown', 'north dorchester'],
+  'west end': ['west end', 'beacon hill', 'north end', 'downtown'],
+  'west roxbury': ['west roxbury', 'jamaica plain', 'hyde park'],
+};
+const ALL_DISTRICTS = new Set(Object.values(DISTRICTS_BY_NEIGHBORHOOD).flat());
+
+/**
+ * Could this row be on a street in `neighborhood`? Street names repeat across
+ * Boston (Byron St is in both Beacon Hill and East Boston), so a row from a
+ * district that can't cover the point is a different street. Citywide or
+ * unrecognized districts ("Multiple", "DCR") and neighborhoods stay eligible.
+ */
+function couldCover(row: SweepRow, neighborhood: string): boolean {
+  const districts = DISTRICTS_BY_NEIGHBORHOOD[neighborhood.toLowerCase()];
+  const d = (row.dist_name || '').trim().toLowerCase();
+  return !districts || !ALL_DISTRICTS.has(d) || districts.includes(d);
+}
+
+/**
+ * Choose the sweeping row that applies to a point, or null if none does:
+ *   1. drop same-named streets in other parts of the city (see couldCover),
+ *   2. side must match (Even/Odd from SAM geometry; side-agnostic rows always apply),
+ *   3. score the rest by neighborhood + nearby cross streets and take the best.
  *
  * A street like Boylston has ~14 segments spread across Back Bay, Downtown,
  * Jamaica Plain and the Fenway. Neighborhood (point-in-polygon) rules out the
@@ -183,18 +237,19 @@ function neighborhoodMatches(row: SweepRow, neighborhood: string): boolean {
  * block always beats a mere name coincidence elsewhere.
  */
 export function pickRow(rows: SweepRow[], opts: PickOptions = {}): SweepRow | null {
-  if (rows.length === 0) return null;
+  const nb = opts.neighborhood?.trim();
+  const eligible = nb ? rows.filter((r) => couldCover(r, nb)) : rows;
+  if (eligible.length === 0) return null;
 
-  let pool = rows;
+  let pool = eligible;
   if (opts.side && opts.side !== 'both') {
-    const sideMatch = rows.filter((r) => {
+    const sideMatch = eligible.filter((r) => {
       const s = sideOf(r);
       return s === opts.side || s === 'both';
     });
     if (sideMatch.length) pool = sideMatch;
   }
 
-  const nb = opts.neighborhood?.trim();
   const near =
     opts.crossStreets && opts.crossStreets.length
       ? new Set(opts.crossStreets.map(normalizeStreet).filter(Boolean))

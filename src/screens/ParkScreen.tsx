@@ -16,6 +16,7 @@ import {
   requestPermission,
   reverseGeocodeParts,
 } from '../services/location';
+import { spotAddress } from '../services/address';
 import { log } from '../services/log';
 import * as nfc from '../services/nfc';
 import { dayInline, sideText, statusOf, timeText, untilText, upcomingSweeps } from '../services/format';
@@ -285,8 +286,8 @@ export function ParkScreen({ route, navigation }: Props) {
   };
 
   const coordStr = `${coord.latitude.toFixed(5)}, ${coord.longitude.toFixed(5)}`;
-  // Always the geocoded address of the exact pin, never a seed-data fallback.
-  const shownAddress = address || (geocoding ? 'Finding the address…' : coordStr);
+  // The pin's geocoded address, or the street the user picked instead of it.
+  const shownAddress = address ? spotAddress({ address, choice }) : (geocoding ? 'Finding the address…' : coordStr);
 
   // What each side of the street means for you, to the minute.
   const now = useNow(60_000);

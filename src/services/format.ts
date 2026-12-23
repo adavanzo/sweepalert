@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 
 import { Car, CleaningSchedule, StreetSide } from '../types';
 import { Palette } from '../theme/tokens';
+import { spotAddress } from './address';
 import { currentSweep, getNextCleaning, SweepWindow, sweepOn } from './scheduling';
 
 const H = 3600_000;
@@ -141,7 +142,7 @@ export function decorateCar(car: Car, now: number, c: Palette): CarView {
         ? 'No cleaning schedule here'
         : 'Not parked yet';
 
-  const street = car.location ? car.location.address.split(',')[0] : 'No parking spot saved';
+  const street = car.location ? spotAddress(car.location).split(',')[0] : 'No parking spot saved';
 
   return {
     car,

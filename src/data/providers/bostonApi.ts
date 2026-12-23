@@ -51,6 +51,8 @@ const STREET_ROW_LIMIT = 2000;
  * Fetch schedule rows for a street from the live dataset. Uses CKAN full-text
  * search (`q`) then filters client-side by normalized street name — no SQL, so
  * no injection surface. Throws on network/HTTP error (caller falls back).
+ * Empty when the street isn't in the dataset: the other hits are only streets
+ * that cross it or share a word, never its schedule.
  */
 export async function fetchRowsForStreet(street: string): Promise<SweepRow[]> {
   const url = `${ckanBase()}/datastore_search?resource_id=${resourceId()}&limit=${STREET_ROW_LIMIT}&q=${encodeURIComponent(street)}`;
@@ -59,8 +61,7 @@ export async function fetchRowsForStreet(street: string): Promise<SweepRow[]> {
   const json = (await res.json()) as { success: boolean; result?: { records?: SweepRow[] } };
   if (!json.success || !json.result?.records) throw new Error('CKAN response not successful');
   const target = normalizeStreet(street);
-  const exact = json.result.records.filter((r) => normalizeStreet(r.st_name || '') === target);
-  return exact.length ? exact : json.result.records;
+  return json.result.records.filter((r) => normalizeStreet(r.st_name || '') === target);
 }
 
 const SEARCH_FIELDS =

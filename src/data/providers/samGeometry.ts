@@ -67,9 +67,18 @@ function titleCase(s: string): string {
     .trim();
 }
 
-/** "Boylston" + "ST" -> "Boylston St" to match the sweeping dataset's st_name. */
-export function buildStreetName(stName: string, stType?: string | null): string {
-  return [titleCase(stName || ''), stType ? titleCase(stType) : ''].filter(Boolean).join(' ');
+const DIRECTIONS: Record<string, string> = { N: 'North', S: 'South', E: 'East', W: 'West' };
+
+/**
+ * "Boylston" + "ST" -> "Boylston St" to match the sweeping dataset's st_name.
+ * The direction is part of the name there: "West Broadway" is not "Broadway".
+ */
+export function buildStreetName(stName: string, stType?: string | null, preDir?: string | null): string {
+  if (!stName) return '';
+  const dir = preDir?.trim().toUpperCase() ?? '';
+  return [DIRECTIONS[dir] ?? titleCase(dir), titleCase(stName), stType ? titleCase(stType) : '']
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Service alleys / private ways where you don't park for street cleaning. */
@@ -80,6 +89,7 @@ export function isAlley(name: string): boolean {
 export interface SamAttrs {
   ST_NAME: string;
   ST_TYPE?: string | null;
+  PRE_DIR?: string | null;
   L_F_ADD?: number | null;
   R_F_ADD?: number | null;
   NBHD_L?: string | null;
@@ -144,7 +154,7 @@ export function resolveFromFeatures(
     }
     if (fbest.dist === Infinity) continue;
     const a = readAttrs(f.attributes);
-    const name = buildStreetName(a.ST_NAME, a.ST_TYPE);
+    const name = buildStreetName(a.ST_NAME, a.ST_TYPE, a.PRE_DIR);
     if (!name) continue; // nameless: useless for the name-keyed dataset
     const hit: Hit = { d: fbest.dist, a, name, left: fbest.side > 0 };
     ranked.push(hit);
