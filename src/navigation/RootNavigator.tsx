@@ -13,6 +13,7 @@ import { ParkScreen } from '../screens/ParkScreen';
 import { ReminderEditorScreen } from '../screens/ReminderEditorScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { useTheme } from '../theme/ThemeContext';
+import { ParkedNotificationHandler } from './ParkedNotificationHandler';
 import { CarsStackParamList, RootTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
@@ -20,12 +21,15 @@ const CarsStack = createNativeStackNavigator<CarsStackParamList>();
 
 function CarsNavigator() {
   return (
-    <CarsStack.Navigator screenOptions={{ headerShown: false }}>
-      <CarsStack.Screen name="MyCars" component={MyCarsScreen} />
-      <CarsStack.Screen name="CarDetail" component={CarDetailScreen} />
-      <CarsStack.Screen name="ReminderEditor" component={ReminderEditorScreen} />
-      <CarsStack.Screen name="ManageCars" component={ManageCarsScreen} />
-    </CarsStack.Navigator>
+    <>
+      <ParkedNotificationHandler />
+      <CarsStack.Navigator screenOptions={{ headerShown: false }}>
+        <CarsStack.Screen name="MyCars" component={MyCarsScreen} />
+        <CarsStack.Screen name="CarDetail" component={CarDetailScreen} />
+        <CarsStack.Screen name="ReminderEditor" component={ReminderEditorScreen} />
+        <CarsStack.Screen name="ManageCars" component={ManageCarsScreen} />
+      </CarsStack.Navigator>
+    </>
   );
 }
 

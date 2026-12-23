@@ -58,6 +58,11 @@ export function ParkScreen({ route, navigation }: Props) {
   const [choice, setChoice] = useState<StreetChoice | undefined>(undefined);
   const didAutoLocate = useRef(false);
   const lastAutoNonce = useRef<number | undefined>(undefined);
+  const lastDetected = useRef<string | undefined>(undefined);
+  // Bumped whenever something else places the pin, so a GPS run that is still
+  // converging can't drag it away again.
+  const locateRun = useRef(0);
+  const [fromBluetooth, setFromBluetooth] = useState(false);
   const mapRef = useRef<MapView>(null);
 
   // Keep assign selection in sync if navigated with a specific car.
@@ -126,8 +131,10 @@ export function ParkScreen({ route, navigation }: Props) {
   };
 
   const locateWithGps = async ({ silent = false }: { silent?: boolean } = {}) => {
+    const run = ++locateRun.current;
     setBusy(true);
     setCapture('gps');
+    setFromBluetooth(false);
     try {
       const fix = await getCurrentCoord({
         targetAccuracyM: 8,
@@ -135,6 +142,7 @@ export function ParkScreen({ route, navigation }: Props) {
         minSampleMs: 4000,
         // Tighten the pin + accuracy readout live as GPS converges.
         onProgress: (c) => {
+          if (run !== locateRun.current) return;
           const next = { latitude: c.lat, longitude: c.lng };
           setLocated(true);
           setAccuracyM(c.accuracy ?? null);
@@ -144,6 +152,7 @@ export function ParkScreen({ route, navigation }: Props) {
           mapRef.current?.animateToRegion({ ...next, latitudeDelta: 0.006, longitudeDelta: 0.006 }, 350);
         },
       });
+      if (run !== locateRun.current) return;
       if (!fix) {
         setPermDenied(true);
         if (!silent) {
@@ -157,18 +166,20 @@ export function ParkScreen({ route, navigation }: Props) {
       setPermDenied(false);
       setAccuracyM(fix.accuracy ?? null);
     } finally {
-      setBusy(false);
+      if (run === locateRun.current) setBusy(false);
     }
   };
 
   // Ask for permission and, if granted, drop the pin on the user's location.
   const runAutoLocate = async () => {
+    const run = locateRun.current;
     let state = await getPermissionState();
     if (state === 'undetermined') state = await requestPermission();
     if (state !== 'granted') {
       setPermDenied(true);
       return;
     }
+    if (run !== locateRun.current) return; // the pin was placed meanwhile
     await locateWithGps({ silent: true });
   };
 
@@ -179,6 +190,7 @@ export function ParkScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (didAutoLocate.current) return;
     didAutoLocate.current = true;
+    if (route.params?.detected) return; // the effect below places the pin
     const preParked = route.params?.carId
       ? cars.find((x) => x.id === route.params!.carId)?.location
       : undefined;
@@ -207,6 +219,27 @@ export function ParkScreen({ route, navigation }: Props) {
     runAutoLocate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.params?.autoLocate]);
+
+  // A spot detected when the car's Bluetooth disconnected: put the pin there and
+  // let the user check it. Nothing is saved until they tap Save.
+  useEffect(() => {
+    const spot = route.params?.detected;
+    const key = spot && `${spot.carId}:${spot.at}`;
+    if (!spot || lastDetected.current === key) return;
+    lastDetected.current = key;
+    locateRun.current++;
+    const next = { latitude: spot.lat, longitude: spot.lng };
+    setBusy(false);
+    setAssignId(spot.carId);
+    setCoord(next);
+    setChoice(undefined);
+    setAddress('');
+    setAccuracyM(spot.accuracyM);
+    setLocated(true);
+    setSaved(false);
+    setFromBluetooth(true);
+    mapRef.current?.animateToRegion({ ...next, latitudeDelta: 0.006, longitudeDelta: 0.006 }, 350);
+  }, [route.params?.detected]);
 
   const useNfc = async () => {
     setCapture('nfc');
@@ -268,6 +301,9 @@ export function ParkScreen({ route, navigation }: Props) {
 
   // Hand-placed pin (map tap or drag): re-geocode, and GPS accuracy no longer applies.
   const placePin = (next: LatLng) => {
+    locateRun.current++;
+    setBusy(false);
+    setFromBluetooth(false);
     setCoord(next);
     setChoice(undefined);
     setAddress('');
@@ -282,11 +318,13 @@ export function ParkScreen({ route, navigation }: Props) {
       <View style={{ gap: 4 }}>
         <T style={{ fontSize: 26, fontWeight: '800', letterSpacing: -0.7 }}>Park a car</T>
         <T style={{ fontSize: 13, color: c.dim }}>
-          {busy && !located
-            ? 'Finding your location…'
-            : located
-              ? 'Centered on where you are — nudge the pin if needed.'
-              : 'Drag the pin to the exact spot.'}
+          {fromBluetooth
+            ? 'Where your car’s Bluetooth disconnected. Check the street and side, then save.'
+            : busy && !located
+              ? 'Finding your location…'
+              : located
+                ? 'Centered on where you are — nudge the pin if needed.'
+                : 'Drag the pin to the exact spot.'}
         </T>
       </View>
 

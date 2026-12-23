@@ -30,6 +30,7 @@
     },
     "plugins": [
       "./plugins/withFreeTeamSigning",
+      "./plugins/withAutoPark",
       "expo-location",
       [
         "expo-notifications",

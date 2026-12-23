@@ -3,6 +3,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
+import { AutoParkCard } from '../components/AutoParkCard';
 import { Button } from '../components/Button';
 import { Card, Mono, MonoLabel, T } from '../components/primitives';
 import { Screen } from '../components/Screen';
@@ -138,6 +139,8 @@ export function CarDetailScreen({ route, navigation }: Props) {
           </View>
         </Card>
       </Pressable>
+
+      <AutoParkCard carName={car.name} />
 
       <View style={{ flexDirection: 'row', gap: 9 }}>
         <Button

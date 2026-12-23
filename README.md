@@ -343,6 +343,26 @@ Apple-approved entitlement — and it can't bypass silent mode.
 
 ---
 
+## Parking detection (iPhone)
+
+iOS doesn't tell apps in the background about a car's regular Bluetooth, but a
+Shortcuts automation can react to it. Each car's detail screen has setup steps
+for: *Bluetooth device disconnects → Get Current Location → Record Parked Car*.
+
+- **Record Parked Car** is a native App Intent (`plugins/autoPark/CarParkedIntent.swift`,
+  added to the app target by `plugins/withAutoPark.js`; iOS 16+). It runs without
+  opening the app, so it isn't blocked by a locked phone. Shortcuts supplies the
+  location, so the app needs no "Always" permission.
+- It leaves the spot in NSUserDefaults (`sweepalert.pendingSpots`) and posts
+  "Subaru parked?". JS reads it through React Native's `Settings`
+  (`src/services/autoPark.ts`; rules in `pendingSpots.ts`).
+- **Nothing is saved automatically.** The notification, or the card on My cars,
+  opens the Park screen on that spot to check the street and side.
+- Parking the car by hand afterwards drops the suggestion.
+- Needs a dev build (`npx expo run:ios`); the action doesn't exist in Expo Go.
+
+---
+
 ## Data model (persisted via AsyncStorage)
 
 ```ts

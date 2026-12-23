@@ -5,9 +5,11 @@ import { Pressable, View } from 'react-native';
 
 import { Button } from '../components/Button';
 import { Mono, Pill, T } from '../components/primitives';
+import { ParkedPrompt } from '../components/ParkedPrompt';
 import { Screen } from '../components/Screen';
 import { useNow } from '../hooks/useNow';
 import { CarsStackParamList, RootTabParamList } from '../navigation/types';
+import { dismissPending, usePendingSpots } from '../services/autoPark';
 import { decorateCar } from '../services/format';
 import { useStore } from '../state/store';
 import { useTheme } from '../theme/ThemeContext';
@@ -20,6 +22,7 @@ export function MyCarsScreen({ navigation }: Props) {
   const cars = useStore((s) => s.cars);
   const showEmpty = useStore((s) => s.showEmpty);
   const loadError = useStore((s) => s.loadError);
+  const pending = usePendingSpots();
 
   const views = useMemo(
     () => (showEmpty ? [] : cars.map((car) => decorateCar(car, now, c))),
@@ -67,6 +70,21 @@ export function MyCarsScreen({ navigation }: Props) {
           <T style={{ fontSize: 13, fontWeight: '600', color: c.warn }}>Couldn&apos;t load your saved cars. Retrying…</T>
         </View>
       ) : null}
+
+      {!loadError &&
+        pending.map((p) => (
+          <ParkedPrompt
+            key={p.carId}
+            spot={p}
+            carName={cars.find((x) => x.id === p.carId)?.name ?? 'your car'}
+            onReview={() =>
+              navigation
+                .getParent<BottomTabNavigationProp<RootTabParamList>>()
+                ?.navigate('Park', { carId: p.carId, detected: p })
+            }
+            onDismiss={() => dismissPending(p.carId)}
+          />
+        ))}
 
       {loadError && views.length === 0 ? null : views.length === 0 ? (
         // (No add/park prompts while saved state is unreadable: the store
